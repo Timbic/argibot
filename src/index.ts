@@ -49,7 +49,7 @@ const toVal = (out: Argv, key: string, val: any, opts: Required<Options>) => {
 	out[key] = old == null ? nxt : Array.isArray(old) ? old.concat(nxt) : [old, nxt];
 };
 
-const argi = <T = Default>(args: string[], opts: Options): Argv<T> => {
+const argi = <T = Default>(args?: string[], opts?: Options): Argv<T> => {
 	args ||= [];
 	opts ||= {};
 
