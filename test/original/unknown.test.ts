@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import fn from "../../dist/node.js";
+import fn from "~/mri.ts";
 
 test("boolean and alias is not unknown", () => {
 	const unknown: unknown[] = [];

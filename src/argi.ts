@@ -42,15 +42,17 @@ type FlagSpec = FlagOption & {
 	pre?: PreProcessor[];
 	post?: PostProcessor[];
 };
-declare const TRANSFORM: unique symbol;
-declare const ACTION: unique symbol;
-declare const GUARD: unique symbol;
-declare const MULTIPLE: unique symbol;
-declare const DEFAULT_VALUE: unique symbol;
+declare const _TRANSFORM: unique symbol;
+declare const _ACTION: unique symbol;
+declare const _GUARD: unique symbol;
+declare const _MULTIPLE: unique symbol;
+declare const _DEFAULT_VALUE: unique symbol;
+declare const _ALIAS: unique symbol;
+declare const _NUMBER: unique symbol;
 
-export type UnknownGuard = {
-	readonly [GUARD]: true;
-};
+type Brand<S extends symbol, V = true> = { readonly [K in S]: V };
+
+export type UnknownGuard = Brand<typeof _GUARD>;
 
 type GuardToken = {
 	kind: string;
@@ -60,43 +62,23 @@ type GuardToken = {
 
 type InternalUnknownGuard = UnknownGuard & ((tokens: readonly GuardToken[], options: ParseArgsOptionsConfig) => void);
 
-export type FlagTransformation = {
-	readonly [TRANSFORM]: true;
-};
+export type FlagTransformation = Brand<typeof _TRANSFORM>;
 
-export type FlagAction = {
-	readonly [ACTION]: true;
-};
+export type NumberTransformation = FlagTransformation & Brand<typeof _NUMBER>;
 
-export type MultipleAction = FlagAction & {
-	readonly [MULTIPLE]: true;
-};
+export type FlagAction = Brand<typeof _ACTION>;
 
-export type FallbackAction<V = unknown> = FlagAction & {
-	readonly [DEFAULT_VALUE]: V;
-};
+export type AliasAction = FlagAction & Brand<typeof _ALIAS>;
 
-type InternalTransformation = FlagTransformation & {
+export type MultipleAction = FlagAction & Brand<typeof _MULTIPLE>;
+
+export type FallbackAction<V = unknown> = FlagAction & Brand<typeof _DEFAULT_VALUE, V>;
+
+type Internal<T> = T & {
 	readonly apply: (spec: FlagSpec) => void;
 };
 
-type InternalAction = FlagAction & {
-	readonly apply: (spec: FlagSpec) => void;
-};
-
-type InternalMultipleAction = MultipleAction & {
-	readonly apply: (spec: FlagSpec) => void;
-};
-
-type InternalFallbackAction<V> = FallbackAction<V> & {
-	readonly apply: (spec: FlagSpec) => void;
-};
-
-type InternalStage = InternalTransformation | InternalAction;
-
-type InternalFlagType<T extends FlagType = FlagType> = T & {
-	readonly apply: (spec: FlagSpec) => void;
-};
+type InternalStage = Internal<FlagTransformation> | Internal<FlagAction>;
 
 type FlagStage = FlagTransformation | FlagAction;
 
@@ -115,7 +97,7 @@ type HasMultiple<S extends readonly FlagStage[]> = S extends readonly [
 	infer Head extends FlagStage,
 	...infer Rest extends readonly FlagStage[],
 ]
-	? Head extends { readonly [MULTIPLE]: true }
+	? Head extends { readonly [_MULTIPLE]: true }
 		? true
 		: HasMultiple<Rest>
 	: false;
@@ -127,25 +109,50 @@ type IsValidFallback<S extends readonly FlagStage[], Expected> = S extends reado
 	infer Head extends FlagStage,
 	...infer Rest extends readonly FlagStage[],
 ]
-	? (Head extends { readonly [DEFAULT_VALUE]: infer V } ? ([V] extends [Expected] ? true : false) : true) extends infer Ok
+	? (Head extends { readonly [_DEFAULT_VALUE]: infer V } ? ([V] extends [Expected] ? true : false) : true) extends infer Ok
 		? Ok extends true
 			? IsValidFallback<Rest, Expected>
 			: false
 		: false
 	: true;
 
+type SameKind<A extends FlagStage, B extends FlagStage> = [A, B] extends [{ readonly [_ALIAS]: true }, { readonly [_ALIAS]: true }]
+	? true
+	: [A, B] extends [{ readonly [_MULTIPLE]: true }, { readonly [_MULTIPLE]: true }]
+		? true
+		: [A, B] extends [{ readonly [_DEFAULT_VALUE]: unknown }, { readonly [_DEFAULT_VALUE]: unknown }]
+			? true
+			: [A, B] extends [{ readonly [_NUMBER]: true }, { readonly [_NUMBER]: true }]
+				? true
+				: false;
+
+type HasKind<Head extends FlagStage, S extends readonly FlagStage[]> = S extends readonly [
+	infer H extends FlagStage,
+	...infer R extends readonly FlagStage[],
+]
+	? SameKind<Head, H> extends true
+		? true
+		: HasKind<Head, R>
+	: false;
+
+type HasDuplicateKind<S extends readonly FlagStage[]> = S extends readonly [
+	infer Head extends FlagStage,
+	...infer Rest extends readonly FlagStage[],
+]
+	? HasKind<Head, Rest> extends true
+		? true
+		: HasDuplicateKind<Rest>
+	: false;
+
 const ob = Object;
 
-const mapFlag = (argv: Argv, name: string, fn: (value: unknown) => unknown): void => {
-	const value = argv[name];
-	if (Array.isArray(value)) {
-		value.forEach((item, index) => {
-			value[index] = fn(item);
-		});
-	} else if (value !== undefined) {
-		argv[name] = fn(value);
-	}
-};
+const mapFlag =
+	(fn: (value: unknown) => unknown) =>
+	(argv: Argv, name: string): void => {
+		const value = argv[name];
+		if (Array.isArray(value)) for (let index = 0; index < value.length; index++) value[index] = fn(value[index]);
+		else if (value !== undefined) argv[name] = fn(value);
+	};
 
 const scanExactFlag = (
 	args: string[],
@@ -175,7 +182,7 @@ export const string = (): StringFlagType =>
 			spec.type = "string";
 			(spec.pre ??= []).push(protectString);
 		},
-	}) as InternalFlagType<StringFlagType>;
+	}) as Internal<StringFlagType>;
 
 const coerceBoolean = (value: unknown): boolean => (String(value).toLowerCase() === "false" ? false : true);
 
@@ -193,28 +200,24 @@ export const boolean = (): BooleanFlagType =>
 		apply: (spec) => {
 			spec.type = "boolean";
 			(spec.pre ??= []).push(protectBoolean);
-			(spec.post ??= []).push((argv, name) => mapFlag(argv, name, coerceBoolean));
+			(spec.post ??= []).push(mapFlag(coerceBoolean));
 		},
-	}) as InternalFlagType<BooleanFlagType>;
+	}) as Internal<BooleanFlagType>;
 
-const coerceNumber = (value: unknown): unknown => {
-	if (typeof value !== "string") return value;
-	const numeric = +value;
-	return numeric * 0 === 0 ? numeric : value;
-};
+const coerceNumber = (value: unknown): unknown => (typeof value === "string" && +value * 0 === 0 ? +value : value);
 
-export const number = (): FlagTransformation =>
+export const number = (): NumberTransformation =>
 	({
 		apply: (spec) => {
-			(spec.post ??= []).push((argv, name) => mapFlag(argv, name, coerceNumber));
+			(spec.post ??= []).push(mapFlag(coerceNumber));
 		},
-	}) as InternalTransformation;
+	}) as Internal<NumberTransformation>;
 
 type CharTuple<S extends string> = S extends `${infer Head}${infer Tail}` ? [Head, ...CharTuple<Tail>] : [];
 
 type IsSingleChar<S extends string> = string extends S ? false : CharTuple<S>["length"] extends 1 ? true : false;
 
-export const alias = <S extends string>(short: S & (IsSingleChar<S> extends true ? unknown : never)): FlagAction =>
+export const alias = <S extends string>(short: S & (IsSingleChar<S> extends true ? unknown : never)): AliasAction =>
 	({
 		apply: (spec) => {
 			spec.short = short;
@@ -223,27 +226,31 @@ export const alias = <S extends string>(short: S & (IsSingleChar<S> extends true
 				if (value !== undefined) argv[short as string] = value;
 			});
 		},
-	}) as InternalAction;
+	}) as Internal<AliasAction>;
 
-export const multiple = (): MultipleAction => ({ apply: (spec) => void (spec.multiple = true) }) as InternalMultipleAction;
+export const multiple = (): MultipleAction => ({ apply: (spec) => void (spec.multiple = true) }) as Internal<MultipleAction>;
 
 export const fallback = <V>(value: V): FallbackAction<V> =>
-	({ apply: (spec) => void (spec.default = value as FlagOption["default"]) }) as InternalFallbackAction<V>;
+	({ apply: (spec) => void (spec.default = value as FlagOption["default"]) }) as Internal<FallbackAction<V>>;
 
 export const pipe = <R extends FlagType, S extends readonly FlagStage[]>(
 	root: R,
-	...stages: S & (IsOrdered<S> extends true ? (IsValidFallback<S, ExpectedDefault<R, S>> extends true ? unknown : never) : never)
+	...stages: S &
+		(IsOrdered<S> extends true
+			? HasDuplicateKind<S> extends true
+				? never
+				: IsValidFallback<S, ExpectedDefault<R, S>> extends true
+					? unknown
+					: never
+			: never)
 ): FlagOption => {
 	const spec = {} as FlagSpec;
-	const all: readonly (InternalFlagType | InternalStage)[] = [
-		root as unknown as InternalFlagType,
-		...(stages as readonly InternalStage[]),
-	];
-	for (const stage of all) stage.apply(spec);
+	(root as unknown as Internal<FlagType>).apply(spec);
+	for (const stage of stages as readonly InternalStage[]) stage.apply(spec);
 	return spec;
 };
 
-const expandClusters = (args: string[]): string[] => {
+const expandClusters = (args: string[], shortNames: ReadonlyMap<string, string>): string[] => {
 	const out: string[] = [];
 	for (let index = 0; index < args.length; index++) {
 		const token = args[index];
@@ -251,24 +258,37 @@ const expandClusters = (args: string[]): string[] => {
 			out.push(...args.slice(index));
 			break;
 		}
-		if (typeof token === "string" && token.length > 2 && token[0] === "-" && token[1] !== "-" && !token.includes("=")) {
-			for (const ch of token.slice(1)) out.push(`-${ch}`);
+		if (typeof token !== "string" || token.length <= 2 || token[0] !== "-" || token[1] === "-") {
+			out.push(token);
 			continue;
 		}
-		out.push(token);
+		const eq = token.indexOf("=");
+		const end = eq === -1 ? token.length : eq;
+		if (end === 1) {
+			out.push(token);
+			continue;
+		}
+		for (let pos = 1; pos < end; pos++) {
+			if (pos === end - 1 && eq !== -1) {
+				const canonical = shortNames.get(token[pos]);
+				out.push(canonical === undefined ? `-${token[pos]}${token.slice(eq)}` : `--${canonical}${token.slice(eq)}`);
+			} else out.push(`-${token[pos]}`);
+		}
 	}
 	return out;
 };
 
 export const schema = (config: SchemaConfig): Schema => {
 	const options: ParseArgsOptionsConfig = {};
-	const _pre: GlobalPreProcessor[] = [expandClusters];
+	const shortNames = new Map<string, string>();
+	const _pre: GlobalPreProcessor[] = [(args) => expandClusters(args, shortNames)];
 	const _post: GlobalPostProcessor[] = [];
 
 	for (const name in config) {
 		const spec = config[name] as FlagSpec | undefined;
 		if (!spec) continue;
 		const short = spec.short ?? (name.length === 1 ? name : undefined);
+		if (short !== undefined && !shortNames.has(short)) shortNames.set(short, name);
 		const preProcessors = spec.pre;
 		const postProcessors = spec.post;
 		if (preProcessors === undefined && postProcessors === undefined) {
@@ -285,20 +305,12 @@ export const schema = (config: SchemaConfig): Schema => {
 	return { options, _pre, _post };
 };
 
-const findUnknownFlags = (tokens: readonly GuardToken[], options: ParseArgsOptionsConfig): string[] => {
-	const unknown: string[] = [];
-	for (const token of tokens) {
-		if (token.kind === "option" && token.name !== undefined && !ob.hasOwn(options, token.name)) unknown.push(token.rawName!);
-	}
-	return unknown;
-};
-
-export const guard = (onUnknown: (flag: string) => void): UnknownGuard => {
-	const fn = (tokens: readonly GuardToken[], options: ParseArgsOptionsConfig): void => {
-		for (const flag of findUnknownFlags(tokens, options)) onUnknown(flag);
-	};
-	return fn as unknown as UnknownGuard;
-};
+export const guard = (onUnknown: (flag: string) => void): UnknownGuard =>
+	((tokens: readonly GuardToken[], options: ParseArgsOptionsConfig): void => {
+		for (const token of tokens) {
+			if (token.kind === "option" && token.name !== undefined && !ob.hasOwn(options, token.name)) onUnknown(token.rawName!);
+		}
+	}) as unknown as UnknownGuard;
 
 export const parse = (config: Partial<Schema> = {}, args: string[] = [], unknown?: UnknownGuard): Argv => {
 	const { options = {}, _pre, _post } = config;

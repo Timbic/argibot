@@ -193,6 +193,8 @@ test("coerces a separate boolean value after a cluster", () => {
 		x: pipe(boolean(), alias("x")),
 	});
 
+	expect(parse(config, ["-vf=false"])).toEqual({ _: [], v: true, flag: false, f: false });
+	expect(parse(config, ["-f=false"])).toEqual({ _: [], flag: false, f: false });
 	expect(parse(config, ["-vf", "false"])).toEqual({ _: [], v: true, flag: false, f: false });
 	expect(parse(config, ["-vf", "true"])).toEqual({ _: [], v: true, flag: true, f: true });
 	expect(parse(config, ["-vfx", "false"])).toEqual({ _: [], v: true, flag: true, f: true, x: false });
@@ -307,6 +309,7 @@ test("does not let a clustered string flag consume a following flag", () => {
 	expect(parse(config, ["-abf"])).toEqual({ _: [], a: true, b: true, foo: "", f: "" });
 	expect(parse(config, ["-abf", "-x"])).toEqual({ _: [], a: true, b: true, foo: "", f: "", x: true });
 	expect(parse(config, ["-abf", "hello"])).toEqual({ _: [], a: true, b: true, foo: "hello", f: "hello" });
+	expect(parse(config, ["-abf=hello"])).toEqual({ _: [], a: true, b: true, foo: "hello", f: "hello" });
 	expect(parse(config, ["-abfhello"])).toEqual({
 		_: [],
 		a: true,
@@ -350,6 +353,9 @@ test("leaves inline string values alone and expands attached clusters", () => {
 
 	expect(parse(config, ["--foo=-x"])).toEqual({ _: [], foo: "-x", f: "-x" });
 	expect(parse(config, ["-fbar"])).toEqual({ _: [], foo: "", f: "", b: true, a: true, r: true });
+	expect(parse(config, ["-f=bar"])).toEqual({ _: [], foo: "bar", f: "bar" });
+	expect(parse(config, ["-f="])).toEqual({ _: [], foo: "", f: "" });
+	expect(parse(config, ["-f=-x"])).toEqual({ _: [], foo: "-x", f: "-x" });
 });
 
 test("does not consume a following dash token, even a negative number", () => {
@@ -405,6 +411,27 @@ test("rejects a fallback whose type does not match the flag type", () => {
 	};
 
 	expect([invalidString, invalidBoolean, invalidScalarWithMultiple, invalidScalarBeforeMultiple]).toHaveLength(4);
+});
+
+test("rejects calling the same builder twice in one pipe", () => {
+	const duplicateAlias = () => {
+		// @ts-expect-error alias() may only appear once per pipe
+		return pipe(string(), alias("f"), alias("g"));
+	};
+	const duplicateNumber = () => {
+		// @ts-expect-error number() may only appear once per pipe
+		return pipe(string(), number(), number());
+	};
+	const duplicateMultiple = () => {
+		// @ts-expect-error multiple() may only appear once per pipe
+		return pipe(string(), multiple(), multiple());
+	};
+	const duplicateFallback = () => {
+		// @ts-expect-error fallback() may only appear once per pipe
+		return pipe(string(), fallback("a"), fallback("b"));
+	};
+
+	expect([duplicateAlias, duplicateNumber, duplicateMultiple, duplicateFallback]).toHaveLength(4);
 });
 
 test("reports unknown flags through guard and still parses", () => {
