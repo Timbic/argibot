@@ -26,15 +26,16 @@ export type BooleanFlagType = {
 
 export type SchemaConfig = Record<string, FlagOption>;
 
-export type Schema = {
+export type Schema<C extends SchemaConfig = SchemaConfig> = {
 	options: ParseArgsOptionsConfig;
 	_pre?: GlobalPreProcessor[];
 	_post?: GlobalPostProcessor[];
+	readonly _config?: C;
 };
 
 type PreProcessor = (args: string[], name: string, short?: string) => string[] | void;
 
-type PostProcessor = (argv: Argv, name: string) => void;
+type PostProcessor = (argv: Argv, name: string, short?: string) => void;
 
 type GlobalPreProcessor = (args: string[]) => string[] | void;
 
@@ -73,11 +74,18 @@ export type FlagAction = Brand<typeof _ACTION>;
 
 export type Action<K extends string = string, V = true> = FlagAction & WithKind<K, V>;
 
-export type AliasAction = Action<"alias">;
+export type AliasAction<S extends string = string> = Action<"alias", S>;
 
 export type MultipleAction = Action<"multiple">;
 
 export type FallbackAction<V = unknown> = Action<"fallback", V>;
+
+export type PipeSpec<R extends FlagType, S extends readonly FlagStage[]> = FlagOption & {
+	readonly type: R["type"];
+	readonly __value: ValueFor<R, S>;
+	readonly __required: HasKindOf<S, "fallback">;
+	readonly __shorts: ShortsOfStages<S>;
+};
 
 type Internal<T> = T & {
 	readonly apply: (spec: FlagSpec) => void;
@@ -100,54 +108,97 @@ type IsOrdered<S extends readonly FlagStage[], SeenAction extends boolean = fals
 
 type KindOf<T> = T extends { readonly [_KIND]: readonly [infer K, unknown] } ? (string extends K ? never : K) : never;
 
-type HasMultiple<S extends readonly FlagStage[]> = S extends readonly [
-	infer Head extends FlagStage,
-	...infer Rest extends readonly FlagStage[],
-]
-	? [KindOf<Head>] extends ["multiple"]
-		? true
-		: HasMultiple<Rest>
-	: false;
+type HasMultiple<S extends readonly FlagStage[]> = HasKindOf<S, "multiple">;
 
 type ExpectedDefault<R extends FlagType, S extends readonly FlagStage[]> =
 	HasMultiple<S> extends true ? (R["type"] extends "string" ? string[] : boolean[]) : R["type"] extends "string" ? string : boolean;
 
-type IsValidFallback<S extends readonly FlagStage[], Expected> = S extends readonly [
-	infer Head extends FlagStage,
-	...infer Rest extends readonly FlagStage[],
-]
-	? (Head extends { readonly [_KIND]: readonly ["fallback", infer V] } ? ([V] extends [Expected] ? true : false) : true) extends infer Ok
-		? Ok extends true
-			? IsValidFallback<Rest, Expected>
-			: false
-		: false
-	: true;
-
-type SameKind<A extends FlagStage, B extends FlagStage> = [KindOf<A>] extends [never]
-	? false
-	: [KindOf<A>] extends [KindOf<B>]
-		? [KindOf<B>] extends [KindOf<A>]
-			? true
-			: false
-		: false;
-
-type HasKind<Head extends FlagStage, S extends readonly FlagStage[]> = S extends readonly [
-	infer H extends FlagStage,
-	...infer R extends readonly FlagStage[],
-]
-	? SameKind<Head, H> extends true
-		? true
-		: HasKind<Head, R>
+type IsValidFallback<S extends readonly FlagStage[], Expected> = [
+	ValueOf<Extract<S[number], { readonly [_KIND]: readonly ["fallback", unknown] }>>,
+] extends [Expected]
+	? true
 	: false;
 
 type HasDuplicateKind<S extends readonly FlagStage[]> = S extends readonly [
 	infer Head extends FlagStage,
 	...infer Rest extends readonly FlagStage[],
 ]
-	? HasKind<Head, Rest> extends true
-		? true
-		: HasDuplicateKind<Rest>
+	? [KindOf<Head>] extends [never]
+		? HasDuplicateKind<Rest>
+		: [Extract<Rest[number], { readonly [_KIND]: readonly [KindOf<Head>, unknown] }>] extends [never]
+			? HasDuplicateKind<Rest>
+			: true
 	: false;
+
+type ValueOf<T> = T extends { readonly [_KIND]: readonly [unknown, infer V] } ? V : never;
+
+type HasKindOf<S extends readonly FlagStage[], K extends string> = [
+	Extract<S[number], { readonly [_KIND]: readonly [K, unknown] }>,
+] extends [never]
+	? false
+	: true;
+
+type CoreFor<R extends FlagType, S extends readonly FlagStage[]> = R["type"] extends "string"
+	? HasKindOf<S, "number"> extends true
+		? string | number
+		: string
+	: boolean;
+
+type ValueFor<R extends FlagType, S extends readonly FlagStage[]> = HasKindOf<S, "multiple"> extends true ? CoreFor<R, S>[] : CoreFor<R, S>;
+
+type ShortsOfStages<S extends readonly FlagStage[]> = S extends readonly [
+	infer Head extends FlagStage,
+	...infer Rest extends readonly FlagStage[],
+]
+	? ([KindOf<Head>] extends ["alias"] ? (string extends ValueOf<Head> ? never : ValueOf<Head>) : never) | ShortsOfStages<Rest>
+	: never;
+
+type PlainCore<Spec> = Spec extends { readonly type: "string" }
+	? string
+	: Spec extends { readonly type: "boolean" }
+		? boolean
+		: string | boolean;
+
+type OutputValue<Spec> = Spec extends { readonly __value: infer V }
+	? V
+	: Spec extends { multiple: true }
+		? PlainCore<Spec>[]
+		: PlainCore<Spec>;
+
+type OutputRequired<Spec> = Spec extends { readonly __required: infer R }
+	? R
+	: Spec extends { default: unknown }
+		? Pick<Spec, "default"> extends Required<Pick<Spec, "default">>
+			? true
+			: false
+		: false;
+
+type OutputShorts<Spec> = Spec extends { readonly __shorts: infer Sh }
+	? Sh
+	: Spec extends { short: infer Sh }
+		? string extends Sh
+			? never
+			: Sh
+		: never;
+
+type EntryFor<Spec, K extends string> =
+	OutputRequired<Spec> extends true ? { [P in K]: OutputValue<Spec> } : { [P in K]?: OutputValue<Spec> };
+
+type AliasEntryFor<Spec, Sh extends string> =
+	OutputRequired<Spec> extends true ? { [P in Sh]: OutputValue<Spec> } : { [P in Sh]?: OutputValue<Spec> };
+
+type AllEntries<C extends SchemaConfig> =
+	| { [K in keyof C]: EntryFor<C[K], K & string> }[keyof C]
+	| { [K in keyof C]: { [Sh in OutputShorts<C[K]> & string]: AliasEntryFor<C[K], Sh> }[OutputShorts<C[K]> & string] }[keyof C];
+
+type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never;
+
+export type InferOutput<T> =
+	T extends Schema<infer C>
+		? UnionToIntersection<AllEntries<C>> & { _: string[] }
+		: T extends SchemaConfig
+			? UnionToIntersection<AllEntries<T>> & { _: string[] }
+			: never;
 
 const ob = Object;
 
@@ -222,16 +273,16 @@ type CharTuple<S extends string> = S extends `${infer Head}${infer Tail}` ? [Hea
 
 type IsSingleChar<S extends string> = string extends S ? false : CharTuple<S>["length"] extends 1 ? true : false;
 
-export const alias = <S extends string>(short: S & (IsSingleChar<S> extends true ? unknown : never)): AliasAction =>
+export const alias = <S extends string>(short: S & (IsSingleChar<S> extends true ? unknown : never)): AliasAction<S> =>
 	({
 		apply: (spec) => {
 			spec.short = short;
-			(spec.post ??= []).push((argv, name) => {
+			(spec.post ??= []).push((argv, name, flagShort) => {
 				const value = argv[name];
-				if (value !== undefined) argv[short as string] = value;
+				if (value !== undefined) argv[(flagShort ?? short) as string] = value;
 			});
 		},
-	}) as Internal<AliasAction>;
+	}) as Internal<AliasAction<S>>;
 
 export const multiple = (): MultipleAction => ({ apply: (spec) => void (spec.multiple = true) }) as Internal<MultipleAction>;
 
@@ -248,11 +299,11 @@ export const pipe = <R extends FlagType, S extends readonly FlagStage[]>(
 					? unknown
 					: never
 			: never)
-): FlagOption => {
+): PipeSpec<R, S> => {
 	const spec = {} as FlagSpec;
 	(root as unknown as Internal<FlagType>).apply(spec);
 	for (const stage of stages as readonly InternalStage[]) stage.apply(spec);
-	return spec;
+	return spec as unknown as PipeSpec<R, S>;
 };
 
 export const transformation = <K extends string>(_kind: K, apply: (spec: FlagSpec) => void): Transformation<K> =>
@@ -289,7 +340,7 @@ const expandClusters = (args: string[], shortNames: ReadonlyMap<string, string>)
 	return out;
 };
 
-export const schema = (config: SchemaConfig): Schema => {
+export const schema = <C extends SchemaConfig>(config: C): Schema<C> => {
 	const options: ParseArgsOptionsConfig = {};
 	const shortNames = new Map<string, string>();
 	const _pre: GlobalPreProcessor[] = [(args) => expandClusters(args, shortNames)];
@@ -310,7 +361,7 @@ export const schema = (config: SchemaConfig): Schema => {
 		if (short !== undefined) option.short = short;
 		options[name] = option;
 		if (preProcessors) for (const fn of preProcessors) _pre.push((args) => fn(args, name, short));
-		if (postProcessors) for (const fn of postProcessors) _post.push((argv) => fn(argv, name));
+		if (postProcessors) for (const fn of postProcessors) _post.push((argv) => fn(argv, name, short));
 	}
 
 	return { options, _pre, _post };

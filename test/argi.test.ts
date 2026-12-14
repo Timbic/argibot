@@ -1,5 +1,19 @@
 import { expect, expectTypeOf, test } from "vitest";
-import { action, alias, boolean, fallback, guard, multiple, number, parse, pipe, schema, string, transformation } from "../src/argi.ts";
+import {
+	action,
+	alias,
+	boolean,
+	fallback,
+	guard,
+	multiple,
+	number,
+	parse,
+	pipe,
+	schema,
+	string,
+	transformation,
+	type InferOutput,
+} from "../src/argi.ts";
 
 test("builds a parseArgs option spec", () => {
 	const spec = pipe(string(), alias("f"));
@@ -122,6 +136,26 @@ test("parse returns the shapes given as its type argument", () => {
 	expectTypeOf(argv.n).toEqualTypeOf<number>();
 	expectTypeOf(argv._).toEqualTypeOf<string[]>();
 	expect(argv).toEqual({ _: [], foo: "x", n: 42 });
+});
+
+test("infers the output type from the schema", () => {
+	const config = schema({
+		foo: pipe(string(), number(), alias("f")),
+		verbose: pipe(boolean(), alias("v")),
+		tags: pipe(string(), multiple(), fallback(["x"])),
+		flag: pipe(boolean(), fallback(false)),
+	});
+	type Out = InferOutput<typeof config>;
+	const argv = parse<Out>(config, ["--foo", "42"]);
+
+	expectTypeOf(argv.foo).toEqualTypeOf<string | number | undefined>();
+	expectTypeOf(argv.f).toEqualTypeOf<string | number | undefined>();
+	expectTypeOf(argv.verbose).toEqualTypeOf<boolean | undefined>();
+	expectTypeOf(argv.v).toEqualTypeOf<boolean | undefined>();
+	expectTypeOf(argv.tags).toEqualTypeOf<string[]>();
+	expectTypeOf(argv.flag).toEqualTypeOf<boolean>();
+	expectTypeOf(argv._).toEqualTypeOf<string[]>();
+	expect(argv).toEqual({ _: [], foo: 42, f: 42, tags: ["x"], flag: false });
 });
 
 test("parse accepts the output of schema", () => {
