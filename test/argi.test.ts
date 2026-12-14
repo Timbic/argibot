@@ -74,7 +74,7 @@ test("schema exposes options and processors", () => {
 	expect(Object.keys(normalized)).toEqual(["options", "_pre", "_post"]);
 	expect(normalized.options.foo).toEqual({ type: "string", short: "f" });
 	expect(normalized.options.foo).not.toHaveProperty("post");
-	expect(normalized._pre).toHaveLength(1);
+	expect(normalized._pre).toHaveLength(2);
 	expect(normalized._post).toHaveLength(1);
 });
 
@@ -186,6 +186,19 @@ test("coerces a separate true/false token after a boolean flag", () => {
 	expect(parse(config, ["--verbose", "false", "rest"])).toEqual({ _: ["rest"], verbose: false });
 });
 
+test("coerces a separate boolean value after a cluster", () => {
+	const config = schema({
+		v: pipe(boolean(), alias("v")),
+		flag: pipe(boolean(), alias("f")),
+		x: pipe(boolean(), alias("x")),
+	});
+
+	expect(parse(config, ["-vf", "false"])).toEqual({ _: [], v: true, flag: false, f: false });
+	expect(parse(config, ["-vf", "true"])).toEqual({ _: [], v: true, flag: true, f: true });
+	expect(parse(config, ["-vfx", "false"])).toEqual({ _: [], v: true, flag: true, f: true, x: false });
+	expect(parse(config, ["-vf"])).toEqual({ _: [], v: true, flag: true, f: true });
+});
+
 test("leaves other tokens after a boolean flag as positionals", () => {
 	const config = schema({ flag: pipe(boolean()) });
 
@@ -283,11 +296,60 @@ test("gives a valueless string flag an empty string", () => {
 	expect(parse(config, ["-f"])).toEqual({ _: [], foo: "", f: "" });
 });
 
-test("leaves inline and attached string values alone", () => {
+test("does not let a clustered string flag consume a following flag", () => {
+	const config = schema({
+		a: pipe(boolean(), alias("a")),
+		b: pipe(boolean(), alias("b")),
+		foo: pipe(string(), alias("f")),
+		x: pipe(boolean(), alias("x")),
+	});
+
+	expect(parse(config, ["-abf"])).toEqual({ _: [], a: true, b: true, foo: "", f: "" });
+	expect(parse(config, ["-abf", "-x"])).toEqual({ _: [], a: true, b: true, foo: "", f: "", x: true });
+	expect(parse(config, ["-abf", "hello"])).toEqual({ _: [], a: true, b: true, foo: "hello", f: "hello" });
+	expect(parse(config, ["-abfhello"])).toEqual({
+		_: [],
+		a: true,
+		b: true,
+		foo: "",
+		f: "",
+		h: true,
+		e: true,
+		l: true,
+		o: true,
+	});
+});
+
+test("expands a cluster char by char after a string flag", () => {
+	const config = schema({
+		a: pipe(string(), alias("a")),
+		foo: pipe(string(), alias("f")),
+		x: pipe(boolean(), alias("x")),
+	});
+
+	expect(parse(config, ["-af", "-x"])).toEqual({ _: [], a: "", foo: "", f: "", x: true });
+
+	const letters = schema({ a: pipe(string()), t: pipe(string()) });
+	expect(parse(letters, ["-art"])).toEqual({ _: [], a: "", r: true, t: "" });
+});
+
+test("treats a single-character flag name as its own short", () => {
+	const config = schema({ s: pipe(string()), b: pipe(boolean()), x: pipe(boolean(), alias("x")) });
+
+	expect(parse(config, ["-s"])).toEqual({ _: [], s: "" });
+	expect(parse(config, ["-s", "hello"])).toEqual({ _: [], s: "hello" });
+	expect(parse(config, ["-s", "-x"])).toEqual({ _: [], s: "", x: true });
+	expect(parse(config, ["-b", "false"])).toEqual({ _: [], b: false });
+
+	const aliased = schema({ s: pipe(string(), alias("x")) });
+	expect(parse(aliased, ["-x", "hello"])).toEqual({ _: [], s: "hello", x: "hello" });
+});
+
+test("leaves inline string values alone and expands attached clusters", () => {
 	const config = schema({ foo: pipe(string(), alias("f")), x: pipe(boolean()) });
 
 	expect(parse(config, ["--foo=-x"])).toEqual({ _: [], foo: "-x", f: "-x" });
-	expect(parse(config, ["-fbar"])).toEqual({ _: [], foo: "bar", f: "bar" });
+	expect(parse(config, ["-fbar"])).toEqual({ _: [], foo: "", f: "", b: true, a: true, r: true });
 });
 
 test("does not consume a following dash token, even a negative number", () => {
@@ -369,7 +431,7 @@ test("guard does not report known flags, values, clusters, or tokens after --", 
 	});
 	const onUnknown = guard((flag) => unknown.push(flag));
 
-	parse(config, ["--foo=bar", "-fbar", "-vx", "--no-verbose", "--", "--wat", "-z"], onUnknown);
+	parse(config, ["--foo=bar", "-vx", "--no-verbose", "--", "--wat", "-z"], onUnknown);
 
 	expect(unknown).toEqual([]);
 });
@@ -397,7 +459,7 @@ test("guard reports only the unknown members of a short cluster", () => {
 
 	parse(
 		config,
-		["-vzfbar"],
+		["-vzf"],
 		guard((flag) => unknown.push(flag)),
 	);
 

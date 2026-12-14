@@ -243,23 +243,41 @@ export const pipe = <R extends FlagType, S extends readonly FlagStage[]>(
 	return spec;
 };
 
+const expandClusters = (args: string[]): string[] => {
+	const out: string[] = [];
+	for (let index = 0; index < args.length; index++) {
+		const token = args[index];
+		if (token === "--") {
+			out.push(...args.slice(index));
+			break;
+		}
+		if (typeof token === "string" && token.length > 2 && token[0] === "-" && token[1] !== "-" && !token.includes("=")) {
+			for (const ch of token.slice(1)) out.push(`-${ch}`);
+			continue;
+		}
+		out.push(token);
+	}
+	return out;
+};
+
 export const schema = (config: SchemaConfig): Schema => {
 	const options: ParseArgsOptionsConfig = {};
-	const _pre: GlobalPreProcessor[] = [];
+	const _pre: GlobalPreProcessor[] = [expandClusters];
 	const _post: GlobalPostProcessor[] = [];
 
 	for (const name in config) {
 		const spec = config[name] as FlagSpec | undefined;
 		if (!spec) continue;
+		const short = spec.short ?? (name.length === 1 ? name : undefined);
 		const preProcessors = spec.pre;
 		const postProcessors = spec.post;
 		if (preProcessors === undefined && postProcessors === undefined) {
-			options[name] = spec;
+			options[name] = short === spec.short ? spec : { ...spec, short };
 			continue;
 		}
 		const { pre, post, ...option } = spec;
+		if (short !== undefined) option.short = short;
 		options[name] = option;
-		const short = spec.short;
 		if (preProcessors) for (const fn of preProcessors) _pre.push((args) => fn(args, name, short));
 		if (postProcessors) for (const fn of postProcessors) _post.push((argv) => fn(argv, name));
 	}
