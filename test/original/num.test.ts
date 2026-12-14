@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import fn from "../../dist/index.js";
+import fn from "../../dist/node.js";
 
 test("nums", () => {
 	const argv = fn(["-x", "1234", "-y", "5.67", "-z", "1e7", "-w", "10f", "--hex", "0xdeadbeef", "789"]);
