@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { alias, boolean, fallback, guard, multiple, number, parse, pipe, schema, string } from "../src/argi.ts";
+import { action, alias, boolean, fallback, guard, multiple, number, parse, pipe, schema, string, transformation } from "../src/argi.ts";
 
 test("builds a parseArgs option spec", () => {
 	const spec = pipe(string(), alias("f"));
@@ -432,6 +432,35 @@ test("rejects calling the same builder twice in one pipe", () => {
 	};
 
 	expect([duplicateAlias, duplicateNumber, duplicateMultiple, duplicateFallback]).toHaveLength(4);
+});
+
+test("supports custom transformation and action stages in pipe", () => {
+	const upper = () =>
+		transformation("upper", (spec) => {
+			(spec.post ??= []).push((argv, name) => {
+				const value = argv[name];
+				if (typeof value === "string") argv[name] = value.toUpperCase();
+			});
+		});
+	const tag = () =>
+		action("tag", (spec) => {
+			(spec.post ??= []).push((argv, name) => {
+				argv.tagged = argv[name];
+			});
+		});
+
+	const config = schema({ foo: pipe(string(), upper(), tag()) });
+	expect(parse(config, ["--foo", "abc"])).toEqual({ _: [], foo: "ABC", tagged: "ABC" });
+
+	const duplicate = () => {
+		// @ts-expect-error the same custom kind may only appear once per pipe
+		return pipe(string(), upper(), upper());
+	};
+	const misordered = () => {
+		// @ts-expect-error custom actions must come after custom transformations
+		return pipe(string(), tag(), upper());
+	};
+	expect([duplicate, misordered]).toHaveLength(2);
 });
 
 test("reports unknown flags through guard and still parses", () => {

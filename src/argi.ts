@@ -38,17 +38,14 @@ type GlobalPreProcessor = (args: string[]) => string[] | void;
 
 type GlobalPostProcessor = (argv: Argv) => void;
 
-type FlagSpec = FlagOption & {
+export type FlagSpec = FlagOption & {
 	pre?: PreProcessor[];
 	post?: PostProcessor[];
 };
 declare const _TRANSFORM: unique symbol;
 declare const _ACTION: unique symbol;
 declare const _GUARD: unique symbol;
-declare const _MULTIPLE: unique symbol;
-declare const _DEFAULT_VALUE: unique symbol;
-declare const _ALIAS: unique symbol;
-declare const _NUMBER: unique symbol;
+declare const _KIND: unique symbol;
 
 type Brand<S extends symbol, V = true> = { readonly [K in S]: V };
 
@@ -62,17 +59,23 @@ type GuardToken = {
 
 type InternalUnknownGuard = UnknownGuard & ((tokens: readonly GuardToken[], options: ParseArgsOptionsConfig) => void);
 
+type WithKind<K extends string, V = true> = Brand<typeof _KIND, readonly [K, V]>;
+
 export type FlagTransformation = Brand<typeof _TRANSFORM>;
 
-export type NumberTransformation = FlagTransformation & Brand<typeof _NUMBER>;
+export type Transformation<K extends string = string, V = true> = FlagTransformation & WithKind<K, V>;
+
+export type NumberTransformation = Transformation<"number">;
 
 export type FlagAction = Brand<typeof _ACTION>;
 
-export type AliasAction = FlagAction & Brand<typeof _ALIAS>;
+export type Action<K extends string = string, V = true> = FlagAction & WithKind<K, V>;
 
-export type MultipleAction = FlagAction & Brand<typeof _MULTIPLE>;
+export type AliasAction = Action<"alias">;
 
-export type FallbackAction<V = unknown> = FlagAction & Brand<typeof _DEFAULT_VALUE, V>;
+export type MultipleAction = Action<"multiple">;
+
+export type FallbackAction<V = unknown> = Action<"fallback", V>;
 
 type Internal<T> = T & {
 	readonly apply: (spec: FlagSpec) => void;
@@ -93,11 +96,13 @@ type IsOrdered<S extends readonly FlagStage[], SeenAction extends boolean = fals
 			: IsOrdered<Rest, false>
 	: true;
 
+type KindOf<T> = T extends { readonly [_KIND]: readonly [infer K, unknown] } ? (string extends K ? never : K) : never;
+
 type HasMultiple<S extends readonly FlagStage[]> = S extends readonly [
 	infer Head extends FlagStage,
 	...infer Rest extends readonly FlagStage[],
 ]
-	? Head extends { readonly [_MULTIPLE]: true }
+	? [KindOf<Head>] extends ["multiple"]
 		? true
 		: HasMultiple<Rest>
 	: false;
@@ -109,22 +114,20 @@ type IsValidFallback<S extends readonly FlagStage[], Expected> = S extends reado
 	infer Head extends FlagStage,
 	...infer Rest extends readonly FlagStage[],
 ]
-	? (Head extends { readonly [_DEFAULT_VALUE]: infer V } ? ([V] extends [Expected] ? true : false) : true) extends infer Ok
+	? (Head extends { readonly [_KIND]: readonly ["fallback", infer V] } ? ([V] extends [Expected] ? true : false) : true) extends infer Ok
 		? Ok extends true
 			? IsValidFallback<Rest, Expected>
 			: false
 		: false
 	: true;
 
-type SameKind<A extends FlagStage, B extends FlagStage> = [A, B] extends [{ readonly [_ALIAS]: true }, { readonly [_ALIAS]: true }]
-	? true
-	: [A, B] extends [{ readonly [_MULTIPLE]: true }, { readonly [_MULTIPLE]: true }]
-		? true
-		: [A, B] extends [{ readonly [_DEFAULT_VALUE]: unknown }, { readonly [_DEFAULT_VALUE]: unknown }]
+type SameKind<A extends FlagStage, B extends FlagStage> = [KindOf<A>] extends [never]
+	? false
+	: [KindOf<A>] extends [KindOf<B>]
+		? [KindOf<B>] extends [KindOf<A>]
 			? true
-			: [A, B] extends [{ readonly [_NUMBER]: true }, { readonly [_NUMBER]: true }]
-				? true
-				: false;
+			: false
+		: false;
 
 type HasKind<Head extends FlagStage, S extends readonly FlagStage[]> = S extends readonly [
 	infer H extends FlagStage,
@@ -249,6 +252,12 @@ export const pipe = <R extends FlagType, S extends readonly FlagStage[]>(
 	for (const stage of stages as readonly InternalStage[]) stage.apply(spec);
 	return spec;
 };
+
+export const transformation = <K extends string>(_kind: K, apply: (spec: FlagSpec) => void): Transformation<K> =>
+	({ apply }) as unknown as Internal<Transformation<K>>;
+
+export const action = <K extends string>(_kind: K, apply: (spec: FlagSpec) => void): Action<K> =>
+	({ apply }) as unknown as Internal<Action<K>>;
 
 const expandClusters = (args: string[], shortNames: ReadonlyMap<string, string>): string[] => {
 	const out: string[] = [];
