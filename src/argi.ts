@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/no-invalid-void-type */
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 
-export type Argv = Record<string, unknown> & { _: string[] };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Default = Record<string, any>;
+export type Argv<T = Default> = T & { _: string[] };
 
 export type FlagOption = {
 	type: "string" | "boolean";
@@ -321,7 +323,7 @@ export const guard = (onUnknown: (flag: string) => void): UnknownGuard =>
 		}
 	}) as unknown as UnknownGuard;
 
-export const parse = (config: Partial<Schema> = {}, args: string[] = [], unknown?: UnknownGuard): Argv => {
+export const parse = <T = Default>(config: Partial<Schema> = {}, args: string[] = [], unknown?: UnknownGuard): Argv<T> => {
 	const { options = {}, _pre, _post } = config;
 
 	let input = [...args];
@@ -338,7 +340,7 @@ export const parse = (config: Partial<Schema> = {}, args: string[] = [], unknown
 
 	if (unknown) (unknown as InternalUnknownGuard)((parsed as { tokens?: readonly GuardToken[] }).tokens ?? [], options);
 
-	const argv = parsed.values as Argv;
+	const argv = parsed.values as Argv<T>;
 	argv._ = parsed.positionals;
 	ob.setPrototypeOf(argv, ob.prototype);
 

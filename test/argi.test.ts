@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, expectTypeOf, test } from "vitest";
 import { action, alias, boolean, fallback, guard, multiple, number, parse, pipe, schema, string, transformation } from "../src/argi.ts";
 
 test("builds a parseArgs option spec", () => {
@@ -112,6 +112,16 @@ test("postprocesses aliases", () => {
 	);
 
 	expect(argv).toEqual({ _: ["rest"], foo: "bar", f: "bar", verbose: true, v: true });
+});
+
+test("parse returns the shapes given as its type argument", () => {
+	const config = schema({ foo: pipe(string()), n: pipe(string(), number()) });
+	const argv = parse<{ foo: string; n: number }>(config, ["--foo", "x", "--n", "42"]);
+
+	expectTypeOf(argv.foo).toEqualTypeOf<string>();
+	expectTypeOf(argv.n).toEqualTypeOf<number>();
+	expectTypeOf(argv._).toEqualTypeOf<string[]>();
+	expect(argv).toEqual({ _: [], foo: "x", n: 42 });
 });
 
 test("parse accepts the output of schema", () => {
