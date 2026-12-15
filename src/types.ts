@@ -1,28 +1,13 @@
 /* eslint-disable @typescript-eslint/no-invalid-void-type */
-import type { parseArgs, ParseArgsOptionsConfig } from "node:util";
+import type { parseArgs, ParseArgsOptionDescriptor, ParseArgsOptionsConfig } from "node:util";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Default = Record<string, any>;
 export type Argv<T = Default> = T & { _: string[] };
 
-export type FlagOption = {
-	type: "string" | "boolean";
-	short?: string;
-	multiple?: boolean;
-	default?: string | boolean | string[] | boolean[];
-};
+export type FlagOption = ParseArgsOptionDescriptor;
 
-export type FlagType = {
-	readonly type: "string" | "boolean";
-};
-
-export type StringFlagType = {
-	readonly type: "string";
-};
-
-export type BooleanFlagType = {
-	readonly type: "boolean";
-};
+export type FlagType = Readonly<Pick<FlagOption, "type">>;
 
 export type SchemaConfig = Record<string, FlagOption>;
 

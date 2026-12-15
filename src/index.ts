@@ -7,7 +7,6 @@ export * from "./pipe.ts";
 export * from "./parse.ts";
 export type {
 	Argv,
-	BooleanFlagType,
 	FlagAction,
 	FlagOption,
 	FlagSpec,
@@ -21,6 +20,5 @@ export type {
 	StageData,
 	StageDescriptor,
 	StageInput,
-	StringFlagType,
 	UnknownHandler,
 } from "./types.ts";

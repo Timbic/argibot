@@ -4,6 +4,7 @@ import {
 	alias,
 	boolean,
 	fallback,
+	flagType,
 	guard,
 	multiple,
 	number,
@@ -207,6 +208,38 @@ test("type stages are bare option and processor objects", () => {
 		pre: [expect.any(Function)],
 		post: [expect.any(Function)],
 	});
+});
+
+test("supports custom flag types via flagType()", () => {
+	const seen: string[] = [];
+	const shoutString = () =>
+		flagType("string", {
+			pre: (args, name) => {
+				seen.push(name);
+				void args;
+			},
+			post: (argv, name) => {
+				const value = argv[name];
+				if (typeof value === "string") argv[name] = value.toUpperCase();
+			},
+		});
+	const loudBool = () =>
+		flagType("boolean", (argv, name) => {
+			argv[name] = argv[name] !== false;
+		});
+
+	const config = schema({
+		foo: pipe(shoutString(), alias("f")),
+		flag: pipe(loudBool()),
+	});
+	type Out = InferOutput<typeof config>;
+	const argv = parse<Out>(config, ["-f", "abc", "--flag"]);
+
+	expectTypeOf(argv.foo).toEqualTypeOf<string | undefined>();
+	expectTypeOf(argv.f).toEqualTypeOf<string | undefined>();
+	expectTypeOf(argv.flag).toEqualTypeOf<boolean | undefined>();
+	expect(argv).toEqual({ _: [], foo: "ABC", f: "ABC", flag: true });
+	expect(seen).toEqual(["foo"]);
 });
 
 test("coerces boolean =value forms", () => {
