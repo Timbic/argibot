@@ -1,58 +1,26 @@
 import type { ParseArgsOptionsConfig } from "node:util";
-import type { FlagSpec, GlobalPostProcessor, GlobalPreProcessor, Schema, SchemaConfig } from "./types";
+import type { FlagSpec, Schema, SchemaConfig } from "./types";
 
-const expandClusters = (args: string[], shortNames: ReadonlyMap<string, string>): string[] => {
-	let out: string[] | undefined;
-	for (let index = 0; index < args.length; index++) {
-		const token = args[index];
-		if (token === "--") {
-			if (out) out.push(...args.slice(index));
-			break;
-		}
-		if (typeof token !== "string" || token.length <= 2 || token[0] !== "-" || token[1] === "-") {
-			out?.push(token);
-			continue;
-		}
-		const eq = token.indexOf("=");
-		const end = eq === -1 ? token.length : eq;
-		if (end === 1) {
-			out?.push(token);
-			continue;
-		}
-		out ??= args.slice(0, index);
-		for (let pos = 1; pos < end; pos++) {
-			if (pos === end - 1 && eq !== -1) {
-				const canonical = shortNames.get(token[pos]);
-				out.push(canonical === undefined ? `-${token[pos]}${token.slice(eq)}` : `--${canonical}${token.slice(eq)}`);
-			} else out.push(`-${token[pos]}`);
-		}
-	}
-	return out ?? args;
-};
+const effectiveShort = (name: string, spec: FlagSpec): string | undefined => spec.short ?? (name.length === 1 ? name : undefined);
 
 export const schema = <C extends SchemaConfig>(config: C): Schema<C> => {
+	const flags: Record<string, FlagSpec> = {};
 	const options: ParseArgsOptionsConfig = {};
-	const shortNames = new Map<string, string>();
-	const _pre: GlobalPreProcessor[] = [(args) => expandClusters(args, shortNames)];
-	const _post: GlobalPostProcessor[] = [];
-
+	const shorts = new Map<string, string>();
+	const bound: [string, string | undefined, FlagSpec][] = [];
 	for (const name in config) {
 		const spec = config[name] as FlagSpec | undefined;
 		if (!spec) continue;
-		const short = spec.short ?? (name.length === 1 ? name : undefined);
-		if (short !== undefined && !shortNames.has(short)) shortNames.set(short, name);
-		const preProcessors = spec.pre;
-		const postProcessors = spec.post;
-		if (preProcessors === undefined && postProcessors === undefined) {
-			options[name] = short === spec.short ? spec : { ...spec, short };
-			continue;
-		}
-		const { pre, post, ...option } = spec;
-		if (short !== undefined) option.short = short;
-		options[name] = option;
-		if (preProcessors) for (const fn of preProcessors) _pre.push((args) => fn(args, name, short));
-		if (postProcessors) for (const fn of postProcessors) _post.push((argv) => fn(argv, name, short));
+		const short = effectiveShort(name, spec);
+		const copy: FlagSpec = { ...spec };
+		if (short !== undefined) copy.short = short;
+		if (spec.pre) copy.pre = [...spec.pre];
+		if (spec.post) copy.post = [...spec.post];
+		flags[name] = copy;
+		if (short !== undefined && !shorts.has(short)) shorts.set(short, name);
+		bound.push([name, short, copy]);
+		const { pre, post, ...option } = copy;
+		options[name] = option as ParseArgsOptionsConfig[string];
 	}
-
-	return { options, _pre, _post };
+	return { options, flags, _shorts: shorts, _bound: bound };
 };

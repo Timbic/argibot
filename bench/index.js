@@ -3,7 +3,7 @@ import { Bench } from "tinybench";
 console.log("Load Times:");
 
 console.time("argi");
-const argi = await import("../dist/argi.js");
+const argi = await import("../dist/index.js");
 console.timeEnd("argi");
 
 console.time("commander");

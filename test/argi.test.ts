@@ -85,14 +85,14 @@ test("requires alias to be a single character", () => {
 test("schema exposes options and processors", () => {
 	const normalized = schema({ foo: pipe(string(), alias("f")) });
 
-	expect(Object.keys(normalized)).toEqual(["options", "_pre", "_post"]);
+	expect(Object.keys(normalized)).toEqual(["options", "flags", "_shorts", "_bound"]);
 	expect(normalized.options.foo).toEqual({ type: "string", short: "f" });
 	expect(normalized.options.foo).not.toHaveProperty("post");
-	expect(normalized._pre).toHaveLength(2);
-	expect(normalized._post).toHaveLength(1);
+	expect(normalized.flags.foo.pre).toHaveLength(1);
+	expect(normalized.flags.foo.post).toHaveLength(1);
 });
 
-test("hoists per-flag pre processors and binds the flag name", () => {
+test("binds per-flag pre processors with the flag name", () => {
 	const flag = Object.assign(pipe(string()), {
 		pre: [(args: string[], name: string) => [`--${name}`, ...args]],
 	});
@@ -200,11 +200,13 @@ test("supports --no- for booleans", () => {
 	expect(argv).toEqual({ _: [], foo: false });
 });
 
-test("type stages carry a hidden apply", () => {
-	const apply = (stage: unknown) => (stage as { apply: unknown }).apply;
-
-	expect(typeof apply(string())).toBe("function");
-	expect(typeof apply(boolean())).toBe("function");
+test("type stages are bare option and processor objects", () => {
+	expect(string()).toEqual({ type: "string", pre: [expect.any(Function)] });
+	expect(boolean()).toEqual({
+		type: "boolean",
+		pre: [expect.any(Function)],
+		post: [expect.any(Function)],
+	});
 });
 
 test("coerces boolean =value forms", () => {
@@ -480,17 +482,13 @@ test("rejects calling the same builder twice in one pipe", () => {
 
 test("supports custom transformation and action stages in pipe", () => {
 	const upper = () =>
-		transformation("upper", (spec) => {
-			(spec.post ??= []).push((argv, name) => {
-				const value = argv[name];
-				if (typeof value === "string") argv[name] = value.toUpperCase();
-			});
+		transformation("upper", (argv, name) => {
+			const value = argv[name];
+			if (typeof value === "string") argv[name] = value.toUpperCase();
 		});
 	const tag = () =>
-		action("tag", (spec) => {
-			(spec.post ??= []).push((argv, name) => {
-				argv.tagged = argv[name];
-			});
+		action("tag", (argv, name) => {
+			argv.tagged = argv[name];
 		});
 
 	const config = schema({ foo: pipe(string(), upper(), tag()) });
@@ -505,6 +503,52 @@ test("supports custom transformation and action stages in pipe", () => {
 		return pipe(string(), tag(), upper());
 	};
 	expect([duplicate, misordered]).toHaveLength(2);
+});
+
+test("supports descriptor stages with option fields, pre, and post", () => {
+	const seen: string[] = [];
+	const shout = () =>
+		transformation("shout", {
+			pre: (args, name) => {
+				seen.push(`pre:${name}`);
+				void args;
+			},
+			post: [
+				(argv, name) => {
+					seen.push(`post1:${name}`);
+					const value = argv[name];
+					if (typeof value === "string") argv[name] = value.toUpperCase();
+				},
+				(argv, name) => {
+					seen.push(`post2:${name}`);
+				},
+			],
+		});
+	const tag = () =>
+		action("tag", {
+			short: "t",
+			post: (argv, name) => {
+				argv.tagged = argv[name];
+			},
+		});
+
+	const config = schema({ foo: pipe(string(), shout(), tag()) });
+	expect(parse(config, ["-t", "abc"])).toEqual({ _: [], foo: "ABC", tagged: "ABC" });
+	expect(seen).toEqual(["pre:foo", "post1:foo", "post2:foo"]);
+});
+
+test("pipe merges bare option objects", () => {
+	const config = schema({
+		tags: pipe(string(), { short: "t", multiple: true, default: ["x"] }),
+		flag: pipe(boolean(), { default: true }),
+	});
+	type Out = InferOutput<typeof config>;
+	const argv = parse<Out>(config, ["--flag=false"]);
+
+	expectTypeOf(argv.tags).toEqualTypeOf<string[]>();
+	expectTypeOf(argv.flag).toEqualTypeOf<boolean>();
+	expect(argv).toEqual({ _: [], tags: ["x"], flag: false });
+	expect(parse(config, ["-t", "a", "-t", "b"])).toEqual({ _: [], tags: ["a", "b"], flag: true });
 });
 
 test("reports unknown flags through guard and still parses", () => {

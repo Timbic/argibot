@@ -1,4 +1,4 @@
-import type { Action, FlagSpec, Internal } from "~/types";
+import type { Action, StageInput } from "~/types";
+import { makeStage } from "~/utils";
 
-export const action = <K extends string>(_kind: K, apply: (spec: FlagSpec) => void): Action<K> =>
-	({ apply }) as unknown as Internal<Action<K>>;
+export const action = makeStage as unknown as <K extends string>(_kind: K, stage: StageInput) => Action<K>;

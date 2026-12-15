@@ -12,11 +12,4 @@ const protectBoolean = (args: string[], name: string, short?: string): void =>
 	});
 
 export const boolean = (): BooleanFlagType =>
-	({
-		type: "boolean",
-		apply: (spec) => {
-			spec.type = "boolean";
-			(spec.pre ??= []).push(protectBoolean);
-			(spec.post ??= []).push(mapFlag(coerceBoolean));
-		},
-	}) as Internal<BooleanFlagType>;
+	({ type: "boolean", pre: [protectBoolean], post: [mapFlag(coerceBoolean)] }) as Internal<BooleanFlagType>;

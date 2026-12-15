@@ -1,4 +1,4 @@
-import type { FlagSpec, Internal, Transformation } from "~/types";
+import type { StageInput, Transformation } from "~/types";
+import { makeStage } from "~/utils";
 
-export const transformation = <K extends string>(_kind: K, apply: (spec: FlagSpec) => void): Transformation<K> =>
-	({ apply }) as unknown as Internal<Transformation<K>>;
+export const transformation = makeStage as unknown as <K extends string>(_kind: K, stage: StageInput) => Transformation<K>;
