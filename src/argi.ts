@@ -26,7 +26,7 @@ export type BooleanFlagType = {
 
 export type SchemaConfig = Record<string, FlagOption>;
 
-export type Schema<C extends SchemaConfig = SchemaConfig> = {
+export type Schema<out C extends SchemaConfig = SchemaConfig> = {
 	options: ParseArgsOptionsConfig;
 	_pre?: GlobalPreProcessor[];
 	_post?: GlobalPostProcessor[];
@@ -50,7 +50,7 @@ declare const _ACTION: unique symbol;
 declare const _GUARD: unique symbol;
 declare const _KIND: unique symbol;
 
-type Brand<S extends symbol, V = true> = { readonly [K in S]: V };
+type Brand<in S extends symbol, out V = true> = { readonly [K in S]: V };
 
 export type UnknownGuard = Brand<typeof _GUARD>;
 
@@ -62,7 +62,7 @@ type GuardToken = {
 
 type InternalUnknownGuard = UnknownGuard & ((tokens: readonly GuardToken[], options: ParseArgsOptionsConfig) => void);
 
-type WithKind<K extends string, V = true> = Brand<typeof _KIND, readonly [K, V]>;
+type WithKind<out K extends string, out V = true> = Brand<typeof _KIND, readonly [K, V]>;
 
 export type FlagTransformation = Brand<typeof _TRANSFORM>;
 
@@ -193,12 +193,17 @@ type AllEntries<C extends SchemaConfig> =
 
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never;
 
-export type InferOutput<T> =
-	T extends Schema<infer C>
-		? UnionToIntersection<AllEntries<C>> & { _: string[] }
+type FromConfig<C extends SchemaConfig> = UnionToIntersection<AllEntries<C>> & { _: string[] };
+
+export type InferOutput<T> = T extends { readonly _config?: infer C }
+	? C extends SchemaConfig
+		? FromConfig<C>
 		: T extends SchemaConfig
-			? UnionToIntersection<AllEntries<T>> & { _: string[] }
-			: never;
+			? FromConfig<T>
+			: never
+	: T extends SchemaConfig
+		? FromConfig<T>
+		: never;
 
 const ob = Object;
 
