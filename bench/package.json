@@ -1,0 +1,11 @@
+{
+	"type": "module",
+	"devDependencies": {
+		"commander": "15.1.0",
+		"minimist": "1.2.8",
+		"mri": "1.2.0",
+		"nopt": "10.0.1",
+		"tinybench": "6.2.5",
+		"yargs-parser": "22.0.0"
+	}
+}
