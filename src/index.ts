@@ -6,18 +6,14 @@ export * from "./schema.ts";
 export * from "./pipe.ts";
 export * from "./parse.ts";
 export type {
-	Action,
-	AliasAction,
 	Argv,
 	BooleanFlagType,
-	FallbackAction,
 	FlagAction,
 	FlagOption,
 	FlagSpec,
 	FlagTransformation,
 	FlagType,
 	InferOutput,
-	MultipleAction,
 	PipeSpec,
 	PipeStage,
 	Schema,
@@ -26,6 +22,5 @@ export type {
 	StageDescriptor,
 	StageInput,
 	StringFlagType,
-	Transformation,
 	UnknownHandler,
 } from "./types.ts";

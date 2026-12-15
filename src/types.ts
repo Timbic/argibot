@@ -71,17 +71,7 @@ export type WithKind<out K extends string, out V = true> = Brand<typeof _KIND, r
 
 export type FlagTransformation = Brand<typeof _TRANSFORM>;
 
-export type Transformation<K extends string = string, V = true> = FlagTransformation & WithKind<K, V>;
-
 export type FlagAction = Brand<typeof _ACTION>;
-
-export type Action<K extends string = string, V = true> = FlagAction & WithKind<K, V>;
-
-export type AliasAction<S extends string = string> = Action<"alias", S>;
-
-export type MultipleAction = Action<"multiple">;
-
-export type FallbackAction<V = unknown> = Action<"fallback", V>;
 
 export type PipeSpec<R extends FlagType, S extends readonly unknown[]> = FlagOption & {
 	readonly type: R["type"];

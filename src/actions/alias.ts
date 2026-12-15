@@ -1,16 +1,22 @@
-import type { AliasAction, Argv } from "~/types";
+import { action, type Action } from "./utils";
 
-type CharTuple<S extends string> = S extends `${infer Head}${infer Tail}` ? [Head, ...CharTuple<Tail>] : [];
+export type AliasAction<S extends string = string> = Action<"alias", S>;
 
-type IsSingleChar<S extends string> = string extends S ? false : CharTuple<S>["length"] extends 1 ? true : false;
+type SingleChar<S extends string> = string extends S
+	? never
+	: S extends ""
+		? never
+		: S extends `${infer _F}${infer R}`
+			? R extends ""
+				? unknown
+				: never
+			: never;
 
-export const alias = <S extends string>(short: S & (IsSingleChar<S> extends true ? unknown : never)): AliasAction<S> =>
-	({
+export const alias = <S extends string>(short: S & SingleChar<S>): AliasAction<S> =>
+	action("alias", {
 		short,
-		post: [
-			(argv: Argv, name: string, flagShort: string | undefined) => {
-				const value = argv[name];
-				if (value !== undefined) argv[(flagShort ?? short) as string] = value;
-			},
-		],
+		post: (argv, name, flagShort) => {
+			const value = argv[name];
+			if (value !== undefined) argv[flagShort ?? short] = value;
+		},
 	}) as unknown as AliasAction<S>;

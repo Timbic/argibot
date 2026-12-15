@@ -1,3 +1,3 @@
-import type { MultipleAction } from "~/types";
+import { action } from "./utils";
 
-export const multiple = (): MultipleAction => ({ multiple: true }) as unknown as MultipleAction;
+export const multiple = () => action("multiple", { multiple: true });
