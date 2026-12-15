@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-invalid-void-type */
-import type { ParseArgsOptionsConfig } from "node:util";
+import type { parseArgs, ParseArgsOptionsConfig } from "node:util";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Default = Record<string, any>;
@@ -55,28 +55,23 @@ export type StageData = StageDescriptor;
 export type PipeStage = FlagStage | StageDescriptor;
 declare const _TRANSFORM: unique symbol;
 declare const _ACTION: unique symbol;
-declare const _GUARD: unique symbol;
 declare const _KIND: unique symbol;
 
 export type Brand<in S extends symbol, out V = true> = { readonly [K in S]: V };
 
-export type UnknownGuard = Brand<typeof _GUARD>;
+// parse 3rd argument
 
-export type GuardToken = {
-	kind: string;
-	name?: string;
-	rawName?: string;
-};
+export type GuardToken = NonNullable<ReturnType<typeof parseArgs>["tokens"]>[number];
 
-export type InternalUnknownGuard = UnknownGuard & ((tokens: readonly GuardToken[], options: ParseArgsOptionsConfig) => void);
+export type UnknownHandler = (tokens: readonly GuardToken[], options: ParseArgsOptionsConfig) => void;
+
+// end
 
 export type WithKind<out K extends string, out V = true> = Brand<typeof _KIND, readonly [K, V]>;
 
 export type FlagTransformation = Brand<typeof _TRANSFORM>;
 
 export type Transformation<K extends string = string, V = true> = FlagTransformation & WithKind<K, V>;
-
-export type NumberTransformation = Transformation<"number">;
 
 export type FlagAction = Brand<typeof _ACTION>;
 
@@ -94,10 +89,6 @@ export type PipeSpec<R extends FlagType, S extends readonly unknown[]> = FlagOpt
 	readonly __required: HasKindOf<S, "fallback"> extends true ? true : HasBareDefault<S>;
 	readonly __shorts: ShortsOfStages<S>;
 };
-
-export type Internal<T> = T & StageData;
-
-export type InternalStage = Internal<FlagTransformation> | Internal<FlagAction>;
 
 export type FlagStage = FlagTransformation | FlagAction;
 

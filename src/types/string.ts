@@ -1,4 +1,4 @@
-import type { Internal, StringFlagType } from "~/types";
+import type { StringFlagType } from "~/types";
 import { scanExactFlag } from "~/utils";
 
 const protectString = (args: string[], name: string, short?: string): void =>
@@ -6,4 +6,4 @@ const protectString = (args: string[], name: string, short?: string): void =>
 		if (next === undefined || (typeof next === "string" && next.startsWith("-"))) input[index] = `--${name}=`;
 	});
 
-export const string = (): StringFlagType => ({ type: "string", pre: [protectString] }) as Internal<StringFlagType>;
+export const string = (): StringFlagType => ({ type: "string", pre: [protectString] }) as unknown as StringFlagType;

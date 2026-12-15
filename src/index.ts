@@ -18,7 +18,6 @@ export type {
 	FlagType,
 	InferOutput,
 	MultipleAction,
-	NumberTransformation,
 	PipeSpec,
 	PipeStage,
 	Schema,
@@ -28,5 +27,5 @@ export type {
 	StageInput,
 	StringFlagType,
 	Transformation,
-	UnknownGuard,
+	UnknownHandler,
 } from "./types.ts";

@@ -1,4 +1,4 @@
-import type { BooleanFlagType, Internal } from "~/types";
+import type { BooleanFlagType } from "~/types";
 import { mapFlag, scanExactFlag } from "~/utils";
 
 const coerceBoolean = (value: unknown): boolean => (typeof value === "boolean" ? value : String(value).toLowerCase() !== "false");
@@ -12,4 +12,4 @@ const protectBoolean = (args: string[], name: string, short?: string): void =>
 	});
 
 export const boolean = (): BooleanFlagType =>
-	({ type: "boolean", pre: [protectBoolean], post: [mapFlag(coerceBoolean)] }) as Internal<BooleanFlagType>;
+	({ type: "boolean", pre: [protectBoolean], post: [mapFlag(coerceBoolean)] }) as unknown as BooleanFlagType;

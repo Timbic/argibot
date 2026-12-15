@@ -1,4 +1,4 @@
-import type { AliasAction, Argv, Internal } from "~/types";
+import type { AliasAction, Argv } from "~/types";
 
 type CharTuple<S extends string> = S extends `${infer Head}${infer Tail}` ? [Head, ...CharTuple<Tail>] : [];
 
@@ -13,4 +13,4 @@ export const alias = <S extends string>(short: S & (IsSingleChar<S> extends true
 				if (value !== undefined) argv[(flagShort ?? short) as string] = value;
 			},
 		],
-	}) as unknown as Internal<AliasAction<S>>;
+	}) as unknown as AliasAction<S>;

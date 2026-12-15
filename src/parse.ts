@@ -1,7 +1,13 @@
 import { parseArgs } from "node:util";
 import { schema } from "./schema";
-import type { Argv, Default, GuardToken, InternalUnknownGuard, Schema, UnknownGuard } from "./types";
+import type { Argv, Default, GuardToken, Schema, UnknownHandler } from "./types";
 import { obj } from "./utils";
+
+type ParseResult = {
+	values: Record<string, unknown>;
+	positionals: string[];
+	tokens?: readonly GuardToken[];
+};
 
 const expandClusters = (args: string[], shorts: ReadonlyMap<string, string>): string[] => {
 	let out: string[] | undefined;
@@ -37,7 +43,7 @@ const expandClusters = (args: string[], shorts: ReadonlyMap<string, string>): st
 	return out ?? args;
 };
 
-export const parse = <T = Default>(config: Partial<Schema> = {}, args: string[] = [], unknown?: UnknownGuard): Argv<T> => {
+export const parse = <T = Default>(config: Partial<Schema> = {}, args: string[] = [], unknown?: UnknownHandler): Argv<T> => {
 	const { flags } = config;
 	let { options, _shorts: shorts, _bound: bound } = config;
 	if (flags && !bound) {
@@ -60,10 +66,10 @@ export const parse = <T = Default>(config: Partial<Schema> = {}, args: string[] 
 		allowPositionals: true,
 		allowNegative: true,
 		tokens: unknown !== undefined,
-	});
-	if (unknown) (unknown as InternalUnknownGuard)((parsed as { tokens?: readonly GuardToken[] }).tokens ?? [], options);
+	}) as unknown as ParseResult;
+	if (unknown) unknown(parsed.tokens ?? [], options);
 
-	const argv = parsed.values as Argv<T>;
+	const argv = parsed.values as unknown as Argv<T>;
 	argv._ = parsed.positionals;
 	obj.setPrototypeOf(argv, obj.prototype);
 
