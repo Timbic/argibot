@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import * as a from "~/argi.ts";
+import * as a from "~/index";
 
 test("nums", () => {
 	const schema = a.schema({

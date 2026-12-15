@@ -245,7 +245,7 @@ export const string = (): StringFlagType =>
 		},
 	}) as Internal<StringFlagType>;
 
-const coerceBoolean = (value: unknown): boolean => (String(value).toLowerCase() === "false" ? false : true);
+const coerceBoolean = (value: unknown): boolean => (typeof value === "boolean" ? value : String(value).toLowerCase() !== "false");
 
 const protectBoolean = (args: string[], name: string, short?: string): void =>
 	scanExactFlag(args, name, short, (input, index, next) => {
@@ -318,23 +318,24 @@ export const action = <K extends string>(_kind: K, apply: (spec: FlagSpec) => vo
 	({ apply }) as unknown as Internal<Action<K>>;
 
 const expandClusters = (args: string[], shortNames: ReadonlyMap<string, string>): string[] => {
-	const out: string[] = [];
+	let out: string[] | undefined;
 	for (let index = 0; index < args.length; index++) {
 		const token = args[index];
 		if (token === "--") {
-			out.push(...args.slice(index));
+			if (out) out.push(...args.slice(index));
 			break;
 		}
 		if (typeof token !== "string" || token.length <= 2 || token[0] !== "-" || token[1] === "-") {
-			out.push(token);
+			out?.push(token);
 			continue;
 		}
 		const eq = token.indexOf("=");
 		const end = eq === -1 ? token.length : eq;
 		if (end === 1) {
-			out.push(token);
+			out?.push(token);
 			continue;
 		}
+		out ??= args.slice(0, index);
 		for (let pos = 1; pos < end; pos++) {
 			if (pos === end - 1 && eq !== -1) {
 				const canonical = shortNames.get(token[pos]);
@@ -342,7 +343,7 @@ const expandClusters = (args: string[], shortNames: ReadonlyMap<string, string>)
 			} else out.push(`-${token[pos]}`);
 		}
 	}
-	return out;
+	return out ?? args;
 };
 
 export const schema = <C extends SchemaConfig>(config: C): Schema<C> => {

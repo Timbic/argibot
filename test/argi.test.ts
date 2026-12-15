@@ -13,7 +13,7 @@ import {
 	string,
 	transformation,
 	type InferOutput,
-} from "../src/argi.ts";
+} from "../src/index.ts";
 
 test("builds a parseArgs option spec", () => {
 	const spec = pipe(string(), alias("f"));

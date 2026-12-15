@@ -1,7 +1,7 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-	entry: ["src/mri.ts", "src/argi.ts"],
+	entry: ["src/index.ts"],
 	target: "node22",
 	minify: true,
 	fixedExtension: false,
