@@ -536,6 +536,24 @@ test("supports custom transformation and action stages in pipe", () => {
 		return pipe(string(), tag(), upper());
 	};
 	expect([duplicate, misordered]).toHaveLength(2);
+
+	// The same kind name in different classes is not a duplicate.
+	const markTransformation = () =>
+		transformation("mark", (argv, name) => {
+			argv.markedByTransformation = argv[name];
+		});
+	const markAction = () =>
+		action("mark", (argv, name) => {
+			argv.markedByAction = argv[name];
+		});
+	const crossClass = schema({ foo: pipe(string(), markTransformation(), markAction()) });
+	expect(parse(crossClass, ["--foo", "abc"])).toEqual({ _: [], foo: "abc", markedByTransformation: "abc", markedByAction: "abc" });
+
+	const duplicateAcrossClasses = () => {
+		// @ts-expect-error the same action kind may only appear once per pipe
+		return pipe(string(), markTransformation(), markAction(), markAction());
+	};
+	expect([duplicateAcrossClasses]).toHaveLength(1);
 });
 
 test("supports descriptor stages with option fields, pre, and post", () => {

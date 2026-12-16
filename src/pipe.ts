@@ -6,9 +6,14 @@ import type {
 	IsOrdered,
 	IsValidFallback,
 	PipeSpec,
-	PipeStage,
 	StageData,
+	StageDescriptor,
+	WithKind,
 } from "./types";
+
+type FlagStage = WithKind<"transformation", string, unknown> | WithKind<"action", string, unknown>;
+
+export type PipeStage = FlagStage | StageDescriptor;
 
 type HasTypeStage<S extends readonly unknown[]> = [Extract<S[number], { readonly type: string }>] extends [never] ? false : true;
 

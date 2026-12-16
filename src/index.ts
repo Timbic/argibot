@@ -7,14 +7,11 @@ export * from "./pipe.ts";
 export * from "./parse.ts";
 export type {
 	Argv,
-	FlagAction,
 	FlagOption,
 	FlagSpec,
-	FlagTransformation,
 	FlagType,
 	InferOutput,
 	PipeSpec,
-	PipeStage,
 	Schema,
 	SchemaConfig,
 	StageData,

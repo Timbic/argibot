@@ -37,13 +37,6 @@ export type StageInput = PostProcessor | StageDescriptor;
 
 export type StageData = StageDescriptor;
 
-export type PipeStage = FlagStage | StageDescriptor;
-declare const _TRANSFORM: unique symbol;
-declare const _ACTION: unique symbol;
-declare const _KIND: unique symbol;
-
-export type Brand<in S extends symbol, out V = true> = { readonly [K in S]: V };
-
 // parse 3rd argument
 
 export type GuardToken = NonNullable<ReturnType<typeof parseArgs>["tokens"]>[number];
@@ -52,11 +45,8 @@ export type UnknownHandler = (tokens: readonly GuardToken[], options: ParseArgsO
 
 // end
 
-export type WithKind<out K extends string, out V = true> = Brand<typeof _KIND, readonly [K, V]>;
-
-export type FlagTransformation = Brand<typeof _TRANSFORM>;
-
-export type FlagAction = Brand<typeof _ACTION>;
+declare const _KIND: unique symbol;
+export type WithKind<out Cls extends string, out K extends string, out V = true> = { readonly [_KIND]: readonly [Cls, K, V] };
 
 export type PipeSpec<R extends FlagType, S extends readonly unknown[]> = FlagOption & {
 	readonly type: R["type"];
@@ -65,80 +55,70 @@ export type PipeSpec<R extends FlagType, S extends readonly unknown[]> = FlagOpt
 	readonly __shorts: ShortsOfStages<S>;
 };
 
-export type FlagStage = FlagTransformation | FlagAction;
-
-export type IsOrdered<S extends readonly unknown[], SeenAction extends boolean = false> = S extends readonly [
-	infer Head,
+export type IsOrdered<S extends readonly unknown[]> = S extends readonly [
+	WithKind<"action", string, unknown>,
 	...infer Rest extends readonly unknown[],
 ]
-	? Head extends FlagAction
-		? IsOrdered<Rest, true>
-		: Head extends FlagTransformation
-			? SeenAction extends true
-				? false
-				: IsOrdered<Rest, false>
-			: IsOrdered<Rest, SeenAction>
-	: true;
+	? [Extract<Rest[number], WithKind<"transformation", string, unknown>>] extends [never]
+		? IsOrdered<Rest>
+		: false
+	: S extends readonly [unknown, ...infer Rest extends readonly unknown[]]
+		? IsOrdered<Rest>
+		: true;
 
-type KindOf<T> = T extends { readonly [_KIND]: readonly [infer K, unknown] } ? (string extends K ? never : K) : never;
+type TupleOf<T> = T extends { readonly [_KIND]: infer Tup extends readonly unknown[] } ? Tup : never;
 
-type HasMultiple<S extends readonly unknown[]> =
-	HasKindOf<S, "multiple"> extends true ? true : [Extract<S[number], { readonly multiple: true }>] extends [never] ? false : true;
-
-type HasBareDefault<S extends readonly unknown[]> = true extends (
-	S[number] extends infer T
-		? T extends { default: unknown }
-			? Pick<T, "default"> extends Required<Pick<T, "default">>
-				? true
-				: false
-			: false
-		: never
-)
-	? true
-	: false;
-
-export type ExpectedDefault<R extends FlagType, S extends readonly unknown[]> =
-	HasMultiple<S> extends true ? (R["type"] extends "string" ? string[] : boolean[]) : R["type"] extends "string" ? string : boolean;
-
-export type IsValidFallback<S extends readonly unknown[], Expected> = [
-	ValueOf<Extract<S[number], { readonly [_KIND]: readonly ["fallback", unknown] }>>,
-] extends [Expected]
-	? true
-	: false;
-
-export type HasDuplicateKind<S extends readonly unknown[]> = S extends readonly [infer Head, ...infer Rest extends readonly unknown[]]
-	? [KindOf<Head>] extends [never]
-		? HasDuplicateKind<Rest>
-		: [Extract<Rest[number], { readonly [_KIND]: readonly [KindOf<Head>, unknown] }>] extends [never]
-			? HasDuplicateKind<Rest>
-			: true
-	: false;
-
-type ValueOf<T> = T extends { readonly [_KIND]: readonly [unknown, infer V] } ? V : never;
-
-type HasKindOf<S extends readonly unknown[], K extends string> = [Extract<S[number], { readonly [_KIND]: readonly [K, unknown] }>] extends [
-	never,
-]
+type HasMultiple<S extends readonly unknown[]> = [
+	Extract<S[number], WithKind<string, "multiple", unknown> | { readonly multiple: true }>,
+] extends [never]
 	? false
 	: true;
 
-type CoreFor<R extends FlagType, S extends readonly unknown[]> = R["type"] extends "string"
-	? HasKindOf<S, "number"> extends true
-		? string | number
-		: string
-	: boolean;
+type HasBareDefault<S extends readonly unknown[]> = [Extract<S[number], { default: unknown }>] extends [never] ? false : true;
+
+type BaseTypeMap = {
+	string: string;
+	boolean: boolean;
+};
+
+export type ExpectedDefault<R extends FlagType, S extends readonly unknown[]> =
+	HasMultiple<S> extends true ? BaseTypeMap[R["type"]][] : BaseTypeMap[R["type"]];
+
+type ValueOf<T> = T extends { readonly [_KIND]: readonly [unknown, string, infer V] } ? V : never;
+
+type ValueOfKind<S extends readonly unknown[], K extends string> = ValueOf<Extract<S[number], WithKind<string, K, unknown>>>;
+
+export type IsValidFallback<S extends readonly unknown[], Expected> = [ValueOfKind<S, "fallback">] extends [Expected] ? true : false;
+
+type HasDuplicateInClass<Head, Rest extends readonly unknown[]> =
+	TupleOf<Head> extends readonly [infer Cls extends string, infer K extends string, unknown]
+		? string extends K
+			? false
+			: [Extract<Rest[number], WithKind<Cls, K, unknown>>] extends [never]
+				? false
+				: true
+		: false;
+
+export type HasDuplicateKind<S extends readonly unknown[]> = S extends readonly [infer Head, ...infer Rest extends readonly unknown[]]
+	? HasDuplicateInClass<Head, Rest> extends true
+		? true
+		: HasDuplicateKind<Rest>
+	: false;
+
+type HasKindOf<S extends readonly unknown[], K extends string> = [Extract<S[number], WithKind<string, K, unknown>>] extends [never]
+	? false
+	: true;
+
+type CoreFor<R extends FlagType, S extends readonly unknown[]> =
+	BaseTypeMap[R["type"]] | (R["type"] extends "string" ? (HasKindOf<S, "number"> extends true ? number : never) : never);
 
 type ValueFor<R extends FlagType, S extends readonly unknown[]> = HasMultiple<S> extends true ? CoreFor<R, S>[] : CoreFor<R, S>;
 
-type ShortsOfStages<S extends readonly unknown[]> = S extends readonly [infer Head, ...infer Rest extends readonly unknown[]]
-	? ([KindOf<Head>] extends ["alias"] ? (string extends ValueOf<Head> ? never : ValueOf<Head>) : never) | ShortsOfStages<Rest>
-	: never;
+type LiteralString<T> = T extends string ? (string extends T ? never : T) : never;
 
-type PlainCore<Spec> = Spec extends { readonly type: "string" }
-	? string
-	: Spec extends { readonly type: "boolean" }
-		? boolean
-		: string | boolean;
+type ShortsOfStages<S extends readonly unknown[]> = LiteralString<ValueOfKind<S, "alias">>;
+
+type PlainCore<Spec> = Spec extends { readonly type: infer T extends keyof BaseTypeMap } ? BaseTypeMap[T] : string | boolean;
 
 type OutputValue<Spec> = Spec extends { readonly __value: infer V }
 	? V
@@ -146,42 +126,24 @@ type OutputValue<Spec> = Spec extends { readonly __value: infer V }
 		? PlainCore<Spec>[]
 		: PlainCore<Spec>;
 
-type OutputRequired<Spec> = Spec extends { readonly __required: infer R }
-	? R
-	: Spec extends { default: unknown }
-		? Pick<Spec, "default"> extends Required<Pick<Spec, "default">>
-			? true
-			: false
-		: false;
+type OutputRequired<Spec> = Spec extends { readonly __required: infer R } ? R : HasBareDefault<[Spec]>;
 
-type OutputShorts<Spec> = Spec extends { readonly __shorts: infer Sh }
-	? Sh
-	: Spec extends { short: infer Sh }
-		? string extends Sh
-			? never
-			: Sh
-		: never;
+type OutputShorts<Spec> = Spec extends { readonly __shorts: infer Sh } ? Sh : Spec extends { short: infer Sh } ? LiteralString<Sh> : never;
 
-type EntryFor<Spec, K extends string> =
-	OutputRequired<Spec> extends true ? { [P in K]: OutputValue<Spec> } : { [P in K]?: OutputValue<Spec> };
+type KeysOf<Spec, Name extends string> = Name | (OutputShorts<Spec> & string);
 
-type AliasEntryFor<Spec, Sh extends string> =
-	OutputRequired<Spec> extends true ? { [P in Sh]: OutputValue<Spec> } : { [P in Sh]?: OutputValue<Spec> };
+type Prettify<T> = { [K in keyof T]: T[K] } & {};
 
-type AllEntries<C extends SchemaConfig> =
-	| { [K in keyof C]: EntryFor<C[K], K & string> }[keyof C]
-	| { [K in keyof C]: { [Sh in OutputShorts<C[K]> & string]: AliasEntryFor<C[K], Sh> }[OutputShorts<C[K]> & string] }[keyof C];
+type FromConfig<C extends SchemaConfig> = Prettify<
+	{
+		[K in keyof C as OutputRequired<C[K]> extends true ? KeysOf<C[K], K & string> : never]: OutputValue<C[K]>;
+	} & {
+		[K in keyof C as OutputRequired<C[K]> extends true ? never : KeysOf<C[K], K & string>]?: OutputValue<C[K]>;
+	} & {
+		_: string[];
+	}
+>;
 
-type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never;
-
-type FromConfig<C extends SchemaConfig> = UnionToIntersection<AllEntries<C>> & { _: string[] };
-
-export type InferOutput<T> = T extends { readonly _config?: infer C }
-	? C extends SchemaConfig
-		? FromConfig<C>
-		: T extends SchemaConfig
-			? FromConfig<T>
-			: never
-	: T extends SchemaConfig
-		? FromConfig<T>
-		: never;
+export type InferOutput<T> = (T extends { readonly _config?: infer C } ? C : T) extends infer Config extends SchemaConfig
+	? FromConfig<Config>
+	: never;
