@@ -10,6 +10,7 @@ import type {
 	StageDescriptor,
 	WithKind,
 } from "./types";
+import { arr, obj } from "./utils";
 
 type FlagStage = WithKind<"transformation", string, unknown> | WithKind<"action", string, unknown>;
 
@@ -33,9 +34,9 @@ export const pipe = <R extends FlagType, const S extends readonly PipeStage[]>(
 	const spec = {} as FlagSpec;
 	for (const part of [root, ...stages] as unknown as (StageData & { type?: FlagSpec["type"] })[]) {
 		const { pre, post, ...options } = part;
-		Object.assign(spec, options);
-		if (pre) (spec.pre ??= []).push(...(Array.isArray(pre) ? pre : [pre]));
-		if (post) (spec.post ??= []).push(...(Array.isArray(post) ? post : [post]));
+		obj.assign(spec, options);
+		if (pre) (spec.pre ??= []).push(...(arr.isArray(pre) ? pre : [pre]));
+		if (post) (spec.post ??= []).push(...(arr.isArray(post) ? post : [post]));
 	}
 	return spec as unknown as PipeSpec<R, S>;
 };
