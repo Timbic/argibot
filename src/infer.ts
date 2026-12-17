@@ -17,18 +17,18 @@ type HasBareDefault<S extends readonly unknown[]> = Has<S, { default: unknown }>
 
 type HasKindOf<S extends readonly unknown[], K extends string> = Has<S, WithKind<string, K, unknown>>;
 
-type CustomCore<S extends readonly unknown[]> = S[number] extends infer T
-	? T extends WithKind<"transformation", infer K extends string, infer V>
+type CustomCore<S extends readonly unknown[]> = S extends readonly [...infer Rest, infer Last]
+	? Last extends WithKind<"transformation", infer K extends string, infer V>
 		? string extends K
-			? never
+			? CustomCore<Rest>
 			: K extends "number"
-				? never
+				? CustomCore<Rest>
 				: V extends true
-					? never
+					? CustomCore<Rest>
 					: unknown extends V
-						? never
+						? CustomCore<Rest>
 						: V
-		: never
+		: CustomCore<Rest>
 	: never;
 
 type CoreFor<R extends FlagType, S extends readonly unknown[]> =

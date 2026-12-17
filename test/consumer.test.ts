@@ -110,6 +110,16 @@ test("custom payload transformation participates in output inference", () => {
 	expectTypeOf(argv.when).toEqualTypeOf<Date | undefined>();
 	expect(argv.when).toBeInstanceOf(Date);
 	expect(argv.when?.toISOString().startsWith("2024-01-02")).toBe(true);
+
+	const iso = () =>
+		transformation("iso", (argv, name) => {
+			argv[name] = (argv[name] as Date).toISOString();
+		}) as unknown as Transformation<"iso", string>;
+	const chained = schema({ when: pipe(string(), date(), iso()) });
+	type ChainedOut = InferOutput<typeof chained>;
+	const chainedArgv = parse<ChainedOut>(chained, ["--when", "2024-01-02"]);
+	expectTypeOf(chainedArgv.when).toEqualTypeOf<string | undefined>();
+	expect(chainedArgv.when?.startsWith("2024-01-02")).toBe(true);
 });
 
 test("standalone handler helpers can name token types via Parameters<UnknownHandler>", () => {

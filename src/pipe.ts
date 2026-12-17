@@ -1,5 +1,5 @@
-import type { PipeSpec } from "./infer";
 import type { BaseTypeMap, FlagSpec, FlagType, Has, HasMultiple, StageData, StageDescriptor, ValueOfKind, WithKind } from "./types";
+import type { PipeSpec } from "./infer";
 import { arr, obj } from "./utils";
 
 type PipeStage = WithKind<"transformation", string, unknown> | WithKind<"action", string, unknown> | StageDescriptor;
