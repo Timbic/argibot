@@ -13,19 +13,19 @@ importers:
   .:
     devDependencies:
       '@timbic/core-utils':
-        specifier: ^1.3.0
+        specifier: 1.3.0
         version: 1.3.0(jiti@2.7.0)(postcss@8.5.34)(typescript@6.0.3)
       '@types/node':
-        specifier: ^26.6.11
+        specifier: 26.6.11
         version: 26.6.11
       bumpp:
-        specifier: ^12.3.0
+        specifier: 12.3.0
         version: 12.3.0
       tsdown:
-        specifier: ^0.23.8
+        specifier: 0.23.8
         version: 0.23.8(typescript@6.0.3)
       typescript:
-        specifier: ^6.0.3
+        specifier: 6.0.3
         version: 6.0.3
       vitest:
         specifier: 5.1.2
