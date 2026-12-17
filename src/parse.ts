@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
-import { schema } from "./schema";
 import type { Argv, Default, GuardToken, Schema, UnknownHandler } from "./types";
+import { schema } from "./schema";
 import { obj } from "./utils";
 
 type ParseResult = {
@@ -43,6 +43,29 @@ const expandClusters = (args: string[], shorts: ReadonlyMap<string, string>): st
 	return out ?? args;
 };
 
+/**
+ * Parses arguments against a schema and returns the typed values.
+ *
+ * The rest is returned under the `_` key. The input array
+ * is not mutated. If schema is not provided, all the work is skipped
+ * and you recieve raw `parseArgs` output, which is undefined behavior.
+ *
+ * @param config - A schema created with `schema()`. Optional, and may be
+ *   partial (for example, options/flags supplied manually).
+ * @param args - The arguments to parse, without the `node`/script path —
+ *   typically `process.argv.slice(2)`. Defaults to an empty list.
+ * @param unknown - Optional handler called with the parsed tokens and
+ *   resolved options after parsing, before post-processing. `guard()` is
+ *   the recommended way to report unknown flags.
+ * @typeParam T - The output shape. Defaults to a loose record; use
+ *   `InferOutput<typeof config>` for fully typed results.
+ * @returns The parsed values plus positional arguments under `_`.
+ *
+ * @example
+ * ```ts
+ * const argv = parse(config, process.argv.slice(2));
+ * ```
+ */
 export const parse = <T = Default>(config: Partial<Schema> = {}, args: string[] = [], unknown?: UnknownHandler): Argv<T> => {
 	const { flags } = config;
 	let { options, _shorts: shorts, _bound: bound } = config;

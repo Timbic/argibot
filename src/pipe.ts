@@ -44,6 +44,26 @@ type ValidStages<R extends FlagType, S extends readonly unknown[]> =
 					: never
 			: never;
 
+/**
+ * Combines a flag type with stages into a single flag spec for `schema()`.
+ *
+ * The first argument is the root flag type (`string()`, `boolean()`, or a
+ * custom `flagType()`); the following arguments are stages —
+ * transformations first, then actions — or bare option descriptors
+ * (`{ short?, multiple?, default?, pre?, post? }`). Each stage kind may
+ * appear only once within its class. Violations are compile-time errors.
+ * Stages' `pre` processors run in order before parsing, their `post`
+ * processors in order after it.
+ *
+ * @param root - The flag type defining the underlying value type.
+ * @param stages - Transformation and action stages to apply, in order.
+ * @returns A flag spec for use in `schema()`.
+ *
+ * @example
+ * ```ts
+ * const config = schema({ age: pipe(string(), number(), fallback("42")) });
+ * ```
+ */
 export const pipe = <R extends FlagType, const S extends readonly PipeStage[]>(
 	root: R,
 	...stages: S & ValidStages<R, S>

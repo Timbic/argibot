@@ -1,5 +1,10 @@
 import type { BaseTypeMap, FlagOption, FlagType, Has, HasMultiple, SchemaConfig, ValueOfKind, WithKind } from "./types";
 
+/**
+ * The spec produced by `pipe()` for a single flag: the root type combined
+ * with the effects of its stages on the output value, requiredness, and
+ * alias shorts.
+ */
 export type PipeSpec<R extends FlagType, S extends readonly unknown[]> = FlagOption & {
 	readonly type: R["type"];
 	readonly __value: HasMultiple<readonly [R, ...S]> extends true ? CoreFor<R, S>[] : CoreFor<R, S>;
@@ -64,6 +69,19 @@ type FromConfig<C extends SchemaConfig> = Prettify<
 	}
 >;
 
+/**
+ * Infers the output type of a schema created with `schema()`, or of a
+ * plain config object passed to `schema()`.
+ *
+ * @example
+ * ```ts
+ * const config = schema({ port: pipe(string(), fallback("3000")) });
+ *
+ * type MySchema = InferOutput<typeof config>; // { port: string; _: string[] }
+ *
+ * const argv = parse<MySchema>(config, args);
+ * ```
+ */
 export type InferOutput<T> = (T extends { readonly _config?: infer C } ? C : T) extends infer Config extends SchemaConfig
 	? FromConfig<Config>
 	: never;
