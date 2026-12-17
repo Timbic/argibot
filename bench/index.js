@@ -1,30 +1,43 @@
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { Bench } from "tinybench";
 
-console.log("Load Times:");
+// Cold-start matters for CLI parsers (imported once per process), and must be
+// measured in a fresh subprocess: in-process first imports conflate OS cache
+// state, loader warmup from earlier imports, and package resolution.
+console.log("Cold-start load times (fresh process, median of 5):");
+const coldSpecs = {
+	"argi": "../dist/index.js",
+	"commander": "commander",
+	"minimist": "minimist",
+	"mri": "mri",
+	"nopt": "nopt",
+	"yargs-parser": "yargs-parser",
+};
+for (const [name, spec] of Object.entries(coldSpecs)) {
+	const times = [];
+	for (let round = 0; round < 5; round++) {
+		const { stdout } = spawnSync(
+			process.execPath,
+			[
+				"--input-type=module",
+				"-e",
+				`const t = performance.now(); await import(${JSON.stringify(spec)}); console.log(performance.now() - t);`,
+			],
+			{ cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" },
+		);
+		times.push(Number.parseFloat(stdout));
+	}
+	times.sort((a, b) => a - b);
+	console.log(`${name}: ${times[2].toFixed(2)}ms (min ${times[0].toFixed(2)}ms)`);
+}
 
-console.time("argi");
 const argi = await import("../dist/index.js");
-console.timeEnd("argi");
-
-console.time("commander");
 const { Command } = await import("commander");
-console.timeEnd("commander");
-
-console.time("minimist");
 const minimist = (await import("minimist")).default;
-console.timeEnd("minimist");
-
-console.time("mri");
 const mri = (await import("mri")).default;
-console.timeEnd("mri");
-
-console.time("nopt");
 const nopt = (await import("nopt")).default;
-console.timeEnd("nopt");
-
-console.time("yargs-parser");
 const yargsParser = (await import("yargs-parser")).default;
-console.timeEnd("yargs-parser");
 
 const argiSchema = argi.schema({
 	bool: argi.pipe(argi.boolean(), argi.alias("b")),
