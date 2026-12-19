@@ -1,8 +1,6 @@
 import type { ParseArgsOptionsConfig } from "node:util";
 import type { FlagSpec, Schema, SchemaConfig } from "./types";
 
-const effectiveShort = (name: string, spec: FlagSpec): string | undefined => spec.short ?? (name.length === 1 ? name : undefined);
-
 /**
  * Creates a schema from a config mapping flag names to specs. Each
  * value should be a `pipe()` spec.
@@ -32,18 +30,18 @@ export const schema = <C extends SchemaConfig>(config: C): Schema<C> => {
 	const flags: Record<string, FlagSpec> = {};
 	const options: ParseArgsOptionsConfig = {};
 	const shorts = new Map<string, string>();
-	const bound: [string, string | undefined, FlagSpec][] = [];
+	const bound: [string, FlagSpec][] = [];
 	for (const name in config) {
 		const spec = config[name] as FlagSpec | undefined;
 		if (!spec) continue;
-		const short = effectiveShort(name, spec);
+		const short = spec.short ?? (name.length === 1 ? name : undefined);
 		const copy: FlagSpec = { ...spec };
-		if (short !== undefined) copy.short = short;
-		if (spec.pre) copy.pre = [...spec.pre];
-		if (spec.post) copy.post = [...spec.post];
+		if (short) copy.short = short;
+		if (spec.pre) copy.pre = spec.pre.slice();
+		if (spec.post) copy.post = spec.post.slice();
 		flags[name] = copy;
-		if (short !== undefined && !shorts.has(short)) shorts.set(short, name);
-		bound.push([name, short, copy]);
+		if (short && !shorts.has(short)) shorts.set(short, name);
+		bound.push([name, copy]);
 		const { pre, post, ...option } = copy;
 		options[name] = option as ParseArgsOptionsConfig[string];
 	}

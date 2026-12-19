@@ -80,7 +80,7 @@ export const parse = <T = Default>(config: Partial<Schema> = {}, args: string[] 
 	let input = splitShorts(args);
 	if (bound) {
 		input = expandClusters(input, shorts ?? new Map());
-		for (const [name, short, spec] of bound) if (spec.pre) for (const fn of spec.pre) input = fn(input, name, short) ?? input;
+		for (const [name, spec] of bound) if (spec.pre) for (const fn of spec.pre) input = fn(input, name, spec.short) ?? input;
 	}
 
 	const parsed = parseArgs({
@@ -97,6 +97,6 @@ export const parse = <T = Default>(config: Partial<Schema> = {}, args: string[] 
 	argv._ = parsed.positionals;
 	obj.setPrototypeOf(argv, obj.prototype);
 
-	if (bound) for (const [name, short, spec] of bound) if (spec.post) for (const fn of spec.post) fn(argv, name, short);
+	if (bound) for (const [name, spec] of bound) if (spec.post) for (const fn of spec.post) fn(argv, name, spec.short);
 	return argv;
 };

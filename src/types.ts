@@ -39,7 +39,7 @@ export type Schema<out C extends SchemaConfig = SchemaConfig> = {
 	options: ParseArgsOptionsConfig;
 	flags: Record<string, FlagSpec>;
 	readonly _shorts?: ReadonlyMap<string, string>;
-	readonly _bound?: readonly (readonly [string, string | undefined, FlagSpec])[];
+	readonly _bound?: readonly (readonly [string, FlagSpec])[];
 	readonly _config?: C;
 };
 
