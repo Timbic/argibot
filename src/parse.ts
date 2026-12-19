@@ -10,47 +10,37 @@ type ParseResult = {
 };
 
 const splitShorts = (args: string[]): string[] => {
-	let out: string[] | undefined;
+	const out: string[] = [];
 	for (let i = 0; i < args.length; i++) {
 		const token = args[i];
 		if (token === "--") {
-			out?.push(...args.slice(i));
+			out.push(...args.slice(i));
 			break;
 		}
-		if (token.length < 2 || token[0] !== "-" || token[1] === "-") {
-			out?.push(token);
+		if (!token[1] || token[0] !== "-" || token[1] === "-" || token[1] === "=") {
+			out.push(token);
 			continue;
 		}
 		const eq = token.indexOf("=");
-		if (eq === 1) {
-			out?.push(token);
-			continue;
-		}
 		const end = eq < 0 ? token.length : eq;
-		out ??= args.slice(0, i);
 		for (let p = 1; p < end; p++) out.push(p === end - 1 && eq >= 0 ? `--${token[p]}${token.slice(eq)}` : `--${token[p]}`);
 	}
-	return out ?? args;
+	return out;
 };
 
 const expandClusters = (args: string[], shorts: ReadonlyMap<string, string>): string[] => {
-	let out: string[] | undefined;
+	const out: string[] = [];
 	for (let i = 0; i < args.length; i++) {
 		const token = args[i];
 		if (token === "--") {
-			out?.push(...args.slice(i));
+			out.push(...args.slice(i));
 			break;
 		}
-		const eq = typeof token === "string" ? token.indexOf("=") : -1;
 		const canonical =
-			typeof token === "string" && token.startsWith("--") && (eq < 0 ? token.length : eq) === 3 ? shorts.get(token[2]) : undefined;
-		if (canonical === undefined) out?.push(token);
-		else {
-			out ??= args.slice(0, i);
-			out.push(`--${canonical}${eq < 0 ? "" : token.slice(eq)}`);
-		}
+			token[0] === "-" && token[1] === "-" && (token.length === 3 || token[3] === "=") ? shorts.get(token[2]) : undefined;
+		out.push(canonical === undefined ? token : `--${canonical}${token.slice(3)}`);
 	}
-	return out ?? args;
+	return out;
 };
 
 /**
@@ -87,7 +77,7 @@ export const parse = <T = Default>(config: Partial<Schema> = {}, args: string[] 
 		options ??= derived.options;
 	}
 	options ??= {};
-	let input = splitShorts([...args]);
+	let input = splitShorts(args);
 	if (bound) {
 		input = expandClusters(input, shorts ?? new Map());
 		for (const [name, short, spec] of bound) if (spec.pre) for (const fn of spec.pre) input = fn(input, name, short) ?? input;
