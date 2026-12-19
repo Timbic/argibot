@@ -96,9 +96,10 @@ The flag type defining the underlying value type: [`string()`](#string), [`boole
 
 Type: `Array<Object>`
 
-Transformation and action stages to apply, in order — transformations first, then actions — or bare option descriptors
-(`{ short?, multiple?, default?, pre?, post? }`). Each stage kind may appear only once within its class. Stages' `pre` processors run in
-order before parsing; their `post` processors run in order after it. Violations are compile-time errors.
+Transformation and action stages to apply, in order — transformations first, then actions — each produced by a factory
+([`transformation()`](#transformation_kind-stage)/[`action()`](#action_kind-stage) or a built-in like [`alias()`](#aliasshort)); raw option
+objects are not accepted here, wrap descriptors in a factory instead. Each stage kind may appear only once within its class. Stages' `pre`
+processors run in order before parsing; their `post` processors run in order after it. Violations are compile-time errors.
 
 ### guard(onUnknown)
 
@@ -370,9 +371,9 @@ type Out = a.InferOutput<typeof config>; // { when?: Date; _: string[] }
 - **`--no-` negation only works for [`boolean()`](#boolean) flags.**
 - **Repeating a flag without [`multiple()`](#multiple) is last-wins**; earlier values are lost.
 - **The `pipe()` rules are compile-time only.** Bypassing them from plain JavaScript leads to undefined behavior.
-- **Plain option objects are unsupported.** Values in `schema()` should be `pipe()` specs; plain `{ type, short?, … }` objects are accepted
-  but result in undefined behavior. Likewise, calling `parse()` without a `schema()` (or with a hand-built partial config) skips alias
-  canonicalization and pre/post processing — short tokens are only normalized to long form — and yields undefined behavior.
+- **Values in `schema()` must be [`pipe()`](#piperoot-stages) specs.** Plain `{ type, short?, … }` objects are rejected at compile time (and
+  remain undefined behavior from plain JavaScript). Likewise, calling `parse()` without a `schema()` (or with a hand-built partial config)
+  skips alias canonicalization and pre/post processing — short tokens are only normalized to long form — and yields undefined behavior.
 - **Short aliases are a single character** (`parseArgs` limitation). Colliding with a single-character flag name (which automatically acts
   as its own short) leads to undefined behavior.
 - **No attached short values without `=`:** `-fbar` is parsed as a cluster of single-character flags, not as `-f` with value `"bar"` — use

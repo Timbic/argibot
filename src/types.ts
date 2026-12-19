@@ -19,13 +19,21 @@ export type FlagOption = ParseArgsOptionDescriptor;
  * The underlying type of a flag type (the root of `pipe()`), fixed when
  * the flag type is created via `string()`, `boolean()`, or `flagType()`.
  */
-export type FlagType = Readonly<Pick<FlagOption, "type">>;
+export type FlagType = Readonly<Pick<FlagOption, "type">> & WithKind<"flag", FlagOption["type"], unknown>;
 
 /**
- * A schema configuration: long flag names (without `--`) mapped to their
- * option definitions.
+ * The common shape of every `pipe()` result: a `FlagOption` plus the
+ * phantom inference fields `pipe()` stamps on its return type. `PipeSpec`
+ * (in `infer.ts`) is the precise version of this shape.
  */
-export type SchemaConfig = Record<string, FlagOption>;
+export type PipeResult = FlagOption & { readonly __value: unknown; readonly __required: boolean; readonly __shorts: string };
+
+/**
+ * A schema configuration: long flag names (without `--`) mapped to the
+ * `pipe()` results that define them. Plain option objects are not
+ * accepted — the phantom fields only exist on `PipeSpec`s from `pipe()`.
+ */
+export type SchemaConfig = Record<string, PipeResult>;
 
 /**
  * A prepared schema for `parse()`, created by `schema()`.
@@ -62,8 +70,9 @@ export type FlagSpec = FlagOption & {
  *
  * `pre` processors run before parsing and may return a replacement
  * argument list; `post` processors run after parsing. Each accepts a
- * single processor or an array. Used by the custom-stage factories and
- * by bare stage objects passed to `pipe()`.
+ * single processor or an array. Used as the descriptor argument of the
+ * custom-stage factories (`flagType()`, `action()`, `transformation()`);
+ * `pipe()` itself only accepts factory results, not bare descriptors.
  */
 export type StageDescriptor = Omit<Partial<FlagOption>, "type"> & {
 	pre?: PreProcessor | PreProcessor[];
@@ -102,6 +111,9 @@ export type UnknownHandler = (tokens: readonly GuardToken[], options: ParseArgsO
 
 declare const _KIND: unique symbol;
 export type WithKind<out Cls extends string, out K extends string, out V = true> = { readonly [_KIND]: readonly [Cls, K, V] };
+
+/** A factory-produced stage: its kind brand, intersected with the descriptor fields it was built from, if any. */
+export type BrandedStage<Cls extends string, K extends string, V, D> = WithKind<Cls, K, V> & (D extends StageDescriptor ? D : object);
 
 export type Has<S extends readonly unknown[], X> = [Extract<S[number], X>] extends [never] ? false : true;
 

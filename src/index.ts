@@ -11,6 +11,7 @@ export type {
 	FlagOption,
 	FlagSpec,
 	FlagType,
+	PipeResult,
 	Schema,
 	SchemaConfig,
 	StageData,

@@ -135,12 +135,12 @@ test("standalone handler helpers can name token types via Parameters<UnknownHand
 	expect(seen).toEqual(["--bar"]);
 });
 
-test("plain config spec does not claim a short output key", () => {
-	const config = schema({ x: { type: "string", short: "s" } });
+test("short descriptor without alias does not claim a short output key", () => {
+	const config = schema({ x: pipe(string(), action("shortOnly", { short: "s" })) });
 	type Out = InferOutput<typeof config>;
 	const argv = parse<Out>(config, ["-s", "v"]);
 	expectTypeOf(argv.x).toEqualTypeOf<string | undefined>();
-	// @ts-expect-error plain specs have no alias copy processor, so no `s` key exists
+	// @ts-expect-error descriptor-only shorts have no alias copy processor, so no `s` key exists
 	expect(argv.s).toBeUndefined();
 	expect(argv).toEqual({ _: [], x: "v" });
 });

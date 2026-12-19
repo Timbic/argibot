@@ -1,8 +1,8 @@
-import type { BaseTypeMap, FlagSpec, FlagType, Has, HasMultiple, StageData, StageDescriptor, ValueOfKind, WithKind } from "./types";
+import type { BaseTypeMap, FlagSpec, FlagType, HasMultiple, StageData, ValueOfKind, WithKind } from "./types";
 import type { PipeSpec } from "./infer";
 import { arr } from "./utils";
 
-type PipeStage = WithKind<"transformation", string, unknown> | WithKind<"action", string, unknown> | StageDescriptor;
+type PipeStage = WithKind<"transformation", string, unknown> | WithKind<"action", string, unknown>;
 
 type IsOrdered<S extends readonly unknown[]> = S extends readonly [
 	WithKind<"action", string, unknown>,
@@ -34,24 +34,23 @@ type ExpectedDefault<R extends FlagType, S extends readonly unknown[]> =
 	HasMultiple<readonly [R, ...S]> extends true ? BaseTypeMap[R["type"]][] : BaseTypeMap[R["type"]];
 
 type ValidStages<R extends FlagType, S extends readonly unknown[]> =
-	Has<S, { readonly type: string }> extends true
-		? never
-		: IsOrdered<S> extends true
-			? HasDuplicateKind<S> extends true
-				? never
-				: [ValueOfKind<S, "fallback">] extends [ExpectedDefault<R, S>]
-					? unknown
-					: never
-			: never;
+	IsOrdered<S> extends true
+		? HasDuplicateKind<S> extends true
+			? never
+			: [ValueOfKind<S, "fallback">] extends [ExpectedDefault<R, S>]
+				? unknown
+				: never
+		: never;
 
 /**
  * Combines a flag type with stages into a single flag spec for `schema()`.
  *
  * The first argument is the root flag type (`string()`, `boolean()`, or a
- * custom `flagType()`); the following arguments are stages —
- * transformations first, then actions — or bare option descriptors
- * (`{ short?, multiple?, default?, pre?, post? }`). Each stage kind may
- * appear only once within its class. Violations are compile-time errors.
+ * custom `flagType()`); the following arguments are stages produced by
+ * factories — transformations first, then actions. Raw option objects are
+ * not accepted: wrap descriptors in `flagType()`/`action()`/`transformation()`.
+ * Each stage kind may appear only once within its class. Violations are
+ * compile-time errors.
  * Stages' `pre` processors run in order before parsing, their `post`
  * processors in order after it.
  *

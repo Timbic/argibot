@@ -2,11 +2,10 @@ import type { ParseArgsOptionsConfig } from "node:util";
 import type { FlagSpec, Schema, SchemaConfig } from "./types";
 
 /**
- * Creates a schema from a config mapping flag names to specs. Each
- * value should be a `pipe()` spec.
- *
- * Plain option objects (`{ type, short?, multiple?, default? }`) are
- * accepted but result to undefined behavior. Avoid them or use on your risk.
+ * Creates a schema from a config mapping flag names to `pipe()` specs.
+ * Every value must be a `pipe()` result; plain option objects
+ * (`{ type, short?, multiple?, default? }`) are rejected at compile time
+ * (and remain undefined behavior from plain JavaScript).
  *
  * Single-character flag names automatically act as their own short
  * (`--x` accepts `-x`), and short flags can be combined into a group (`-abc`),
@@ -36,11 +35,13 @@ export const schema = <C extends SchemaConfig>(config: C): Schema<C> => {
 		if (!spec) continue;
 		const short = spec.short ?? (name.length === 1 ? name : undefined);
 		const copy: FlagSpec = { ...spec };
-		if (short) copy.short = short;
+		if (short) {
+			copy.short = short;
+			if (!shorts.has(short)) shorts.set(short, name);
+		}
 		if (spec.pre) copy.pre = spec.pre.slice();
 		if (spec.post) copy.post = spec.post.slice();
 		flags[name] = copy;
-		if (short && !shorts.has(short)) shorts.set(short, name);
 		bound.push([name, copy]);
 		const { pre, post, ...option } = copy;
 		options[name] = option as ParseArgsOptionsConfig[string];

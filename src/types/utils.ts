@@ -1,4 +1,4 @@
-import type { FlagType, StageDescriptor, StageInput } from "~/types";
+import type { BrandedStage, FlagType, StageInput, WithKind } from "~/types";
 import { makeStage } from "~/utils";
 
 /**
@@ -7,9 +7,9 @@ import { makeStage } from "~/utils";
  * `T` determines how values are collected at parse time and the inferred
  * output type of `pipe()` results.
  */
-export type FlagTypeOf<out T extends FlagType["type"] = FlagType["type"]> = {
+export type FlagTypeOf<T extends FlagType["type"] = FlagType["type"]> = {
 	readonly type: T;
-};
+} & WithKind<"flag", T, unknown>;
 
 /**
  * Creates a custom flag type for use as the root of `pipe()`.
@@ -37,5 +37,5 @@ export type FlagTypeOf<out T extends FlagType["type"] = FlagType["type"]> = {
 export const flagType = <T extends FlagType["type"], const D extends StageInput = StageInput>(
 	type: T,
 	stage?: D,
-): FlagTypeOf<T> & (D extends StageDescriptor ? D : object) =>
-	({ type, ...(stage ? makeStage(type, stage) : {}) }) as unknown as FlagTypeOf<T> & (D extends StageDescriptor ? D : object);
+): { readonly type: T } & BrandedStage<"flag", T, unknown, D> =>
+	({ type, ...(stage ? makeStage(type, stage) : {}) }) as unknown as { readonly type: T } & BrandedStage<"flag", T, unknown, D>;

@@ -607,10 +607,10 @@ test("supports descriptor stages with option fields, pre, and post", () => {
 	expect(seen).toEqual(["pre:foo", "post1:foo", "post2:foo"]);
 });
 
-test("pipe merges bare option objects", () => {
+test("pipe merges descriptor-carrying factory stages", () => {
 	const config = schema({
-		tags: pipe(string(), { short: "t", multiple: true, default: ["x"] }),
-		flag: pipe(boolean(), { default: true }),
+		tags: pipe(string(), action("bareTags", { short: "t", multiple: true, default: ["x"] })),
+		flag: pipe(boolean(), action("bareFlag", { default: true })),
 	});
 	type Out = InferOutput<typeof config>;
 	const argv = parse<Out>(config, ["--flag=false"]);
