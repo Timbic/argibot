@@ -60,7 +60,7 @@ test("flag boolean", () => {
 	});
 	const res = a.parse(schema, ["-t", "moo"]);
 
-	expect(res).toEqual({ t: true, _: ["moo"] });
+	expect(res).toEqual({ t: true, _: [] });
 	expect(typeof res.t).toBe("boolean");
 });
 
@@ -247,7 +247,7 @@ test("parse with modifier functions", () => {
 		b: a.pipe(a.boolean()),
 	});
 	const argv = a.parse(schema, ["-b", "123"]);
-	expect(argv).toEqual({ b: true, _: ["123"] });
+	expect(argv).toEqual({ b: true, _: [] });
 });
 
 test("flag boolean with default", () => {

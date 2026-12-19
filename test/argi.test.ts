@@ -126,7 +126,7 @@ test("postprocesses aliases", () => {
 		["-f", "bar", "--verbose", "rest"],
 	);
 
-	expect(argv).toEqual({ _: ["rest"], foo: "bar", f: "bar", verbose: true, v: true });
+	expect(argv).toEqual({ _: [], foo: "bar", f: "bar", verbose: true, v: true });
 });
 
 test("parse returns the shapes given as its type argument", () => {
@@ -280,11 +280,20 @@ test("coerces a separate boolean value after a cluster", () => {
 	expect(parse(config, ["-vf"])).toEqual({ _: [], v: true, flag: true, f: true });
 });
 
-test("leaves other tokens after a boolean flag as positionals", () => {
+test("consumes any following token after a boolean flag", () => {
 	const config = schema({ flag: pipe(boolean()) });
 
-	expect(parse(config, ["--flag", "rest"])).toEqual({ _: ["rest"], flag: true });
-	expect(parse(config, ["--flag", "FALSE"])).toEqual({ _: ["FALSE"], flag: true });
+	expect(parse(config, ["--flag", "rest"])).toEqual({ _: [], flag: true });
+	expect(parse(config, ["--flag", "FALSE"])).toEqual({ _: [], flag: false });
+	expect(parse(config, ["--flag", "False"])).toEqual({ _: [], flag: false });
+	expect(parse(config, ["--flag", "TRUE"])).toEqual({ _: [], flag: true });
+	expect(parse(config, ["--flag", "rest", "more"])).toEqual({ _: ["more"], flag: true });
+
+	const pair = schema({ flag: pipe(boolean()), verbose: pipe(boolean(), alias("v")) });
+
+	expect(parse(pair, ["--flag", "--verbose"])).toEqual({ _: [], flag: true, verbose: true, v: true });
+	expect(parse(pair, ["--flag", "-v"])).toEqual({ _: [], flag: true, verbose: true, v: true });
+	expect(parse(pair, ["--flag", "--", "rest"])).toEqual({ _: ["rest"], flag: true });
 });
 
 test("coerces repeated separate boolean values", () => {

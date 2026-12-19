@@ -187,8 +187,9 @@ its own flags, while `--flag=-42` yields `{ flag: "-42" }`. Likewise, a missing 
 
 Return: `Object`
 
-Defines a boolean flag for use as the root of [`pipe()`](#piperoot-stages). Accepts `--flag`, `--flag=true`, `--flag=false`, `--flag true`,
-`--flag false`, and the negated `--no-flag` form.
+Defines a boolean flag for use as the root of [`pipe()`](#piperoot-stages). Accepts `--flag`, `--flag=<anything>`, and `--flag <anything>`:
+the token following the flag is always consumed as its value unless it starts with `-`, coerced to `false` only when it is `false`
+case-insensitively and to `true` otherwise. Also accepts the negated `--no-flag` form.
 
 **TRANSFORMATIONS:**
 
@@ -362,9 +363,8 @@ type Out = a.InferOutput<typeof config>; // { when?: Date; _: string[] }
 
 ### By design:
 
-- **Boolean values are loosely coerced.** A separate value is only consumed when it is exactly `true` or `false` (`--flag FALSE` sets
-  `flag: true` and leaves `FALSE` positional), while `--flag=<anything>` is `true` unless it is `false` (case-insensitive).
-- **Only `string` and `boolean` flag types**, as imposed by `parseArgs`. There is no native number, array, or object type.
+- **Only `string` and `boolean` flag types**, as imposed by `parseArgs`. There is no native number, array, or object type (but there are
+  transformations).
 - **`--no-` negation only works for [`boolean()`](#boolean) flags.**
 - **Repeating a flag without [`multiple()`](#multiple) is last-wins**; earlier values are lost.
 - **The `pipe()` rules are compile-time only.** Bypassing them from plain JavaScript leads to undefined behavior.
