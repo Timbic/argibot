@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import type { Argv, Default, GuardToken, Schema, UnknownHandler } from "./types";
+import type { Argv, Default, GuardToken, Schema, SchemaConfig, UnknownHandler } from "./types";
 import { schema } from "./schema";
 import { obj } from "./utils";
 
@@ -9,7 +9,7 @@ type ParseResult = {
 	tokens?: readonly GuardToken[];
 };
 
-const splitShorts = (args: string[]): string[] => {
+const expandClusters = (args: string[], shorts?: ReadonlyMap<string, string>): string[] => {
 	const out: string[] = [];
 	for (let i = 0; i < args.length; i++) {
 		const token = args[i];
@@ -17,28 +17,16 @@ const splitShorts = (args: string[]): string[] => {
 			out.push(...args.slice(i));
 			break;
 		}
-		if (!token[1] || token[0] !== "-" || token[1] === "-" || token[1] === "=") {
-			out.push(token);
-			continue;
+		if (token[0] === "-" && token[1] === "-") {
+			const canonical = shorts && (token.length === 3 || token[3] === "=") ? shorts.get(token[2]) : undefined;
+			out.push(canonical === undefined ? token : `--${canonical}${token.slice(3)}`);
+		} else if (!token[1] || token[0] !== "-" || token[1] === "=") out.push(token);
+		else {
+			const eq = token.indexOf("=");
+			const end = eq < 0 ? token.length : eq;
+			for (let p = 1; p < end; p++)
+				out.push(`--${shorts?.get(token[p]) ?? token[p]}${p === end - 1 && eq >= 0 ? token.slice(eq) : ""}`);
 		}
-		const eq = token.indexOf("=");
-		const end = eq < 0 ? token.length : eq;
-		for (let p = 1; p < end; p++) out.push(p === end - 1 && eq >= 0 ? `--${token[p]}${token.slice(eq)}` : `--${token[p]}`);
-	}
-	return out;
-};
-
-const expandClusters = (args: string[], shorts: ReadonlyMap<string, string>): string[] => {
-	const out: string[] = [];
-	for (let i = 0; i < args.length; i++) {
-		const token = args[i];
-		if (token === "--") {
-			out.push(...args.slice(i));
-			break;
-		}
-		const canonical =
-			token[0] === "-" && token[1] === "-" && (token.length === 3 || token[3] === "=") ? shorts.get(token[2]) : undefined;
-		out.push(canonical === undefined ? token : `--${canonical}${token.slice(3)}`);
 	}
 	return out;
 };
@@ -71,15 +59,14 @@ export const parse = <T = Default>(config: Partial<Schema> = {}, args: string[] 
 	const { flags } = config;
 	let { options, _shorts: shorts, _bound: bound } = config;
 	if (flags && !bound) {
-		const derived = schema(flags);
+		const derived = schema(flags as unknown as SchemaConfig);
 		bound = derived._bound;
 		shorts = derived._shorts;
 		options ??= derived.options;
 	}
 	options ??= {};
-	let input = splitShorts(args);
+	let input = expandClusters(args, bound ? (shorts ?? new Map()) : undefined);
 	if (bound) {
-		input = expandClusters(input, shorts ?? new Map());
 		for (const [name, spec] of bound) if (spec.pre) for (const fn of spec.pre) input = fn(input, name, spec.short) ?? input;
 	}
 
