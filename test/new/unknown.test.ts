@@ -14,7 +14,7 @@ test("boolean and alias is not unknown", () => {
 	a.parse(schema, aliased, unknownFn);
 	a.parse(schema, regular, unknownFn);
 
-	expect(unknown).toEqual(["--derp", "-d"]);
+	expect(unknown).toEqual(["--derp", "--d"]);
 });
 
 test("string and alias is not unknown", () => {
@@ -30,7 +30,7 @@ test("string and alias is not unknown", () => {
 	a.parse(schema, aliased, unknownFn);
 	a.parse(schema, regular, unknownFn);
 
-	expect(unknown).toEqual(["--derp", "-d"]);
+	expect(unknown).toEqual(["--derp", "--d"]);
 });
 
 test("default and alias is not unknown", () => {
@@ -65,5 +65,5 @@ test("accepts a custom token handler without guard()", () => {
 	a.parse(schema, ["--herp", "hello", "-d"], (tokens, options) => {
 		for (const token of tokens) if (token.kind === "option" && !(token.name in options)) inline.push(token.rawName);
 	});
-	expect(inline).toEqual(["-d"]);
+	expect(inline).toEqual(["--d"]);
 });

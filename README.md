@@ -62,7 +62,8 @@ Return: `Object`
 
 Type: `Object` <br> Default: `{}`
 
-A schema created with [`schema()`](#schemaconfig).
+A schema created with [`schema()`](#schemaconfig). Optional: without a schema, short tokens are still normalized to long form (`-z=bar`
+behaves as `--z=bar`, clusters split per character), but no alias canonicalization, coercion, or pre/post processing applies.
 
 #### args
 
@@ -286,9 +287,10 @@ a.parse(config, ["-f", "abc"]);
 
 ### A custom unknown handler instead of `guard()`
 
-[`guard()`](#guardonunknown) only reports each unknown flag as written. Passing your own `UnknownHandler` to
-[`parse()`](#parseconfig-args-unknown) instead gives you every parsed token — options (with their name, raw form, and value), positionals,
-and the `--` terminator — plus the resolved options, so you can react however you like (here: fail fast):
+[`guard()`](#guardonunknown) only reports each unknown flag by its parsed name — note unknown shorts are reported in long form (`--z` for
+`-z`), since preprocessing rewrites them before tokenization. Passing your own `UnknownHandler` to [`parse()`](#parseconfig-args-unknown)
+instead gives you every parsed token — options (with their name, raw form, and value), positionals, and the `--` terminator — plus the
+resolved options, so you can react however you like (here: fail fast):
 
 ```ts
 import * as a from "argibot";
@@ -369,12 +371,13 @@ type Out = a.InferOutput<typeof config>; // { when?: Date; _: string[] }
 - **Repeating a flag without [`multiple()`](#multiple) is last-wins**; earlier values are lost.
 - **The `pipe()` rules are compile-time only.** Bypassing them from plain JavaScript leads to undefined behavior.
 - **Plain option objects are unsupported.** Values in `schema()` should be `pipe()` specs; plain `{ type, short?, … }` objects are accepted
-  but result in undefined behavior. Likewise, calling `parse()` without a `schema()` (or with a hand-built partial config) skips schema
-  processing and yields undefined behavior.
+  but result in undefined behavior. Likewise, calling `parse()` without a `schema()` (or with a hand-built partial config) skips alias
+  canonicalization and pre/post processing — short tokens are only normalized to long form — and yields undefined behavior.
 - **Short aliases are a single character** (`parseArgs` limitation). Colliding with a single-character flag name (which automatically acts
   as its own short) leads to undefined behavior.
-- **No attached short values without `=`:** `-fbar` is parsed as a cluster (`-f -b -a -r`), not as `-f` with value `"bar"` — use `-f=bar` or
-  `-f bar`. Likewise, only the last character of a cluster may take a value.
+- **No attached short values without `=`:** `-fbar` is parsed as a cluster of single-character flags, not as `-f` with value `"bar"` — use
+  `-f=bar` or `-f bar`. Likewise, only the last character of a cluster may take a value. An unknown short carrying `=value` is normalized to
+  long form, so `-z=bar` yields `{ z: "bar" }` even when `z` is not in the schema.
 - **A [`string()`](#string) flag will not consume a following token starting with `-`** as its value (`--foo -42` yields `{ foo: "" }` and
   parses `-42` as its own flags); use `--foo=-42`. A missing value also yields `""` rather than `undefined` or an error.
 
@@ -393,8 +396,8 @@ type Out = a.InferOutput<typeof config>; // { when?: Date; _: string[] }
   no automatic number casting (instead: [`number()`](#number)) and last-wins repeats (instead: [`multiple()`](#multiple))
 - Missing: multi-character/multiple aliases (instead: [`alias()`](#aliasshort)), type-driven defaults (instead:
   [`fallback()`](#fallbackvalue))
-- Short clusters: each character is its own flag, and only a last character declared [`string()`](#string) takes a value (undeclared ones
-  stay boolean, unlike `mri`)
+- Short clusters: each character is its own flag, and only a last character declared [`string()`](#string) takes a separate value
+  (undeclared ones stay boolean unless carrying `=value`, unlike `mri`)
 - `options.unknown` is replaced by [`guard()`](#guardonunknown), except parsing continues instead of terminating
 - Added: inferred output types and custom stages
   ([`transformation()`](#transformation_kind-stage)/[`action()`](#action_kind-stage)/[`flagType()`](#flagtypetype-stage))
@@ -404,8 +407,8 @@ type Out = a.InferOutput<typeof config>; // { when?: Date; _: string[] }
 - Flags must be declared with their type, numbers are not cast automatically (instead: [`number()`](#number)), and repeats are last-wins
   (instead: [`multiple()`](#multiple))
 - Missing: `opts.stopEarly`, `opts['--']`, dot-notation nesting, and slash-breaks
-- Short clusters: only a last character declared [`string()`](#string) takes a value (undeclared ones stay boolean), and no slash-breaks
-  (`-I/foo/bar` splits into flags instead of `I: '/foo/bar'`)
+- Short clusters: only a last character declared [`string()`](#string) takes a separate value (undeclared ones stay boolean unless carrying
+  `=value`), and no slash-breaks (`-I/foo/bar` splits into flags instead of `I: '/foo/bar'`)
 - `opts.unknown` is replaced by [`guard()`](#guardonunknown), except unknown flags cannot be excluded from the output
 
 #### yargs-parser
@@ -416,8 +419,8 @@ type Out = a.InferOutput<typeof config>; // { when?: Date; _: string[] }
   [`transformation()`](#transformation_kind-stage), `opts.number` → [`string()`](#string) + [`number()`](#number), `opts.default` →
   [`fallback()`](#fallbackvalue)
 - Missing `parser.detailed()` (a custom [`UnknownHandler`](#parseconfig-args-unknown) is only a partial replacement)
-- Short clusters are always split per character (no `short-option-groups` toggle), only a last character declared [`string()`](#string)
-  takes a value, and no slash-breaks (`-I/foo/bar`)
+- Short clusters are always split per character (no `short-option-groups` toggle), only a last character takes a value (a separate token
+  only when declared [`string()`](#string); an attached `=value` always attaches), and no slash-breaks (`-I/foo/bar`)
 - Added: [`guard()`](#guardonunknown) unknown-flag reporting, which `yargs-parser` does not have
 
 ## Benchmarks

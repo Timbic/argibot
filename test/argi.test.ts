@@ -174,6 +174,8 @@ test("keeps unknown flags instead of throwing", () => {
 test("parses without a config", () => {
 	expect(parse()).toEqual({ _: [] });
 	expect(parse(undefined, ["--foo=bar", "rest"])).toEqual({ _: ["rest"], foo: "bar" });
+	expect(parse(undefined, ["-z=bar"])).toEqual({ _: [], z: "bar" });
+	expect(parse(undefined, ["-xyz"])).toEqual({ _: [], x: true, y: true, z: true });
 });
 
 test("returns a normal object with positionals under _", () => {
@@ -294,6 +296,14 @@ test("consumes any following token after a boolean flag", () => {
 	expect(parse(pair, ["--flag", "--verbose"])).toEqual({ _: [], flag: true, verbose: true, v: true });
 	expect(parse(pair, ["--flag", "-v"])).toEqual({ _: [], flag: true, verbose: true, v: true });
 	expect(parse(pair, ["--flag", "--", "rest"])).toEqual({ _: ["rest"], flag: true });
+});
+
+test("unknown short with attached value becomes long with value", () => {
+	const config = schema({ verbose: pipe(boolean(), alias("v")) });
+
+	expect(parse(config, ["-z=bar"])).toEqual({ z: "bar", _: [] });
+	expect(parse(config, ["-vz=bar"])).toEqual({ verbose: true, v: true, z: "bar", _: [] });
+	expect(parse(config, ["-z", "bar"])).toEqual({ z: true, _: ["bar"] });
 });
 
 test("coerces repeated separate boolean values", () => {
@@ -622,7 +632,7 @@ test("reports unknown flags through guard and still parses", () => {
 	);
 
 	expect(typeof guard(() => {})).toBe("function");
-	expect(unknown).toEqual(["--wat", "-z"]);
+	expect(unknown).toEqual(["--wat", "--z"]);
 	expect(argv).toEqual({ _: ["rest"], foo: "bar", f: "bar", wat: "1", z: true });
 });
 
@@ -650,7 +660,7 @@ test("guard runs after preprocessing, so a protected string flag does not hide t
 		guard((flag) => unknown.push(flag)),
 	);
 
-	expect(unknown).toEqual(["-x"]);
+	expect(unknown).toEqual(["--x"]);
 	expect(argv).toEqual({ _: [], foo: "", x: true });
 });
 
@@ -667,7 +677,7 @@ test("guard reports only the unknown members of a short cluster", () => {
 		guard((flag) => unknown.push(flag)),
 	);
 
-	expect(unknown).toEqual(["-z"]);
+	expect(unknown).toEqual(["--z"]);
 });
 
 test("does not mutate the caller's args array", () => {
