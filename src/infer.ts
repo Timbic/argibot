@@ -45,13 +45,13 @@ type CoreFor<R extends FlagType, S extends readonly unknown[]> =
 
 type LiteralString<T> = T extends string ? (string extends T ? never : T) : never;
 
-type OutputValue<Spec> = Spec extends { readonly __value: infer V } ? V : never;
+type OutputValue<Spec extends PipeResult> = Spec["__value"];
 
-type OutputRequired<Spec> = Spec extends { readonly __required: infer V } ? V : false;
+type OutputRequired<Spec extends PipeResult> = Spec["__required"];
 
-type OutputShorts<Spec> = Spec extends { readonly __shorts: infer V } ? V : never;
+type OutputShorts<Spec extends PipeResult> = Spec["__shorts"];
 
-type KeysOf<Spec, Name extends string> = Name | (OutputShorts<Spec> & string);
+type KeysOf<Spec extends PipeResult, Name extends string> = Name | (OutputShorts<Spec> & string);
 
 type Prettify<T> = { [K in keyof T]: T[K] } & object;
 

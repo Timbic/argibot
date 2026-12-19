@@ -24,7 +24,8 @@ export type FlagType = Readonly<Pick<FlagOption, "type">> & WithKind<"flag", Fla
 /**
  * The common shape of every `pipe()` result: a `FlagOption` plus the
  * phantom inference fields `pipe()` stamps on its return type. `PipeSpec`
- * (in `infer.ts`) is the precise version of this shape.
+ * (in `infer.ts`) is the precise version of this shape. Obtain values
+ * from `pipe()`; do not construct the phantom fields manually.
  */
 export type PipeResult = FlagOption & { readonly __value: unknown; readonly __required: boolean; readonly __shorts: string };
 
@@ -84,12 +85,6 @@ export type StageDescriptor = Omit<Partial<FlagOption>, "type"> & {
  * `StageDescriptor`.
  */
 export type StageInput = PostProcessor | StageDescriptor;
-
-/**
- * The runtime data of a stage: option fields plus its processors, as
- * merged by `pipe()`.
- */
-export type StageData = StageDescriptor;
 
 /**
  * A single token produced by parsing the argument list: an option (with

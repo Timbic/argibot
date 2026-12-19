@@ -1,4 +1,4 @@
-import type { BaseTypeMap, FlagSpec, FlagType, HasMultiple, StageData, ValueOfKind, WithKind } from "./types";
+import type { BaseTypeMap, FlagSpec, FlagType, HasMultiple, StageDescriptor, ValueOfKind, WithKind } from "./types";
 import type { PipeSpec } from "./infer";
 import { arr } from "./utils";
 
@@ -68,7 +68,7 @@ export const pipe = <R extends FlagType, const S extends readonly PipeStage[]>(
 	...stages: S & ValidStages<R, S>
 ): PipeSpec<R, S> => {
 	const spec = {} as FlagSpec;
-	for (const part of [root, ...stages] as unknown as (StageData & { type?: FlagSpec["type"] })[]) {
+	for (const part of [root, ...stages] as unknown as (StageDescriptor & { type?: FlagSpec["type"] })[]) {
 		const { pre, post } = part;
 		for (const key in part) if (key !== "pre" && key !== "post") spec[key as keyof FlagSpec] = part[key as keyof typeof part] as never;
 		if (pre) (spec.pre ??= []).push(...(arr.isArray(pre) ? pre : [pre]));

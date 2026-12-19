@@ -8,13 +8,12 @@ export * from "./parse.ts";
 export * from "./infer.ts";
 export type {
 	Argv,
-	FlagOption,
-	FlagSpec,
 	FlagType,
-	PipeResult,
+	GuardToken,
+	PostProcessor,
+	PreProcessor,
 	Schema,
 	SchemaConfig,
-	StageData,
 	StageDescriptor,
 	StageInput,
 	UnknownHandler,

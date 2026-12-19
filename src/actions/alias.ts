@@ -1,10 +1,5 @@
 import { action, type Action } from "./utils";
 
-/**
- * An `alias()` stage carrying the short character `S`.
- */
-export type AliasAction<S extends string = string> = Action<"alias", S>;
-
 type SingleChar<S extends string> = S extends `${infer _}${infer R}` ? (R extends "" ? (string extends S ? never : S) : never) : never;
 
 /**
@@ -23,11 +18,11 @@ type SingleChar<S extends string> = S extends `${infer _}${infer R}` ? (R extend
  * @param short - Exactly one character (`parseArgs` limitations).
  * @returns An action stage for use inside `pipe()`.
  */
-export const alias = <S extends string>(short: S & SingleChar<S>): AliasAction<S> =>
+export const alias = <S extends string>(short: S & SingleChar<S>): Action<"alias", S> =>
 	action("alias", {
 		short,
 		post: (argv, name, flagShort) => {
 			const value = argv[name];
 			if (value !== undefined) argv[flagShort ?? short] = value;
 		},
-	}) as unknown as AliasAction<S>;
+	}) as unknown as Action<"alias", S>;
