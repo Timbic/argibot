@@ -59,14 +59,26 @@ rejected at compile time.
 
 Return: `Object`
 
-// help
+Parses `args` against the schema and returns the parsed values, with positional arguments under `_`. The input array is not mutated. In
+order, it:
+
+1. Normalizes short tokens to long form: clusters are split per character, known shorts are rewritten to their canonical long name, unknown
+   shorts become `--c` (an attached `=value` stays on the last character), and nothing after `--` is touched.
+2. Runs each flag's `pre` processors in schema order. Each receives the argument list being built, the flag name, and its short (if any),
+   and may mutate the list or return a replacement.
+3. Tokenizes with `node:util`'s `parseArgs` using the schema's options. Unknown flags are kept in the output rather than throwing, and
+   `default`/`multiple` from the options apply here.
+4. If an `unknown` handler was passed, calls it with the parsed tokens and the resolved options — before post-processing.
+5. Adds the positionals under `_` and runs each flag's `post` processors in schema order (transformations, then actions, as built by
+   [`pipe()`](#piperoot-stages)).
 
 #### config
 
 Type: `Object` <br> Default: `{}`
 
-A schema created with [`schema()`](#schemaconfig). If schema is undefined, short tokens are still normalized to long form (`-z=bar` behaves
-as `--z=bar`, clusters split per character), but no alias canonicalization, coercion, or pre/post processing applies.
+A schema created with [`schema()`](#schemaconfig); hand-made partial configs are not accepted. If schema is undefined, short tokens are
+still normalized to long form (`-z=bar` behaves as `--z=bar`, clusters split per character), but no alias canonicalization, coercion, or
+pre/post processing applies.
 
 #### args
 
@@ -79,8 +91,8 @@ An array of arguments to parse. For CLI usage, send `process.argv.slice(2)`. See
 
 Type: `Function`
 
-Optional handler called with the parsed tokens and resolved options after parsing. [`guard()`](#guardonunknown) is the recommended way to
-report unknown flags.
+Optional handler called with the parsed tokens and resolved options after parsing, before post-processing. [`guard()`](#guardonunknown) is
+the recommended way to report unknown flags.
 
 ### pipe(root, ...stages)
 
@@ -143,8 +155,8 @@ The flag's single-character short alternative, if any (the `short` argument prep
 
 Type: `Function`
 
-Called with `(args, index, next)` for each matching token — the argument list, the token's index, and the following token — and may mutate
-the list in place, for example to replace the following token:
+Called with `(args, index, next)` for each matching token: the argument list, the token's index, and the following token. May mutate the
+list in place, for example to replace the following token:
 
 ```ts
 function upper() {
@@ -347,7 +359,7 @@ a.parse(config, ["-f", "abc"]);
 
 [`guard()`](#guardonunknown) only reports each unknown flag by its parsed name. Passing your own `UnknownHandler` to
 [`parse()`](#parseconfig-args-unknown) instead gives you every parsed token, options (with their name, raw form, and value), positionals,
-the `--` terminator and the resolved options, so you can react however you like (here: fail fast):
+the `--` terminator and the resolved options, so you can react however you like (e.g: fail fast):
 
 ```ts
 import * as a from "argibot";
@@ -370,8 +382,8 @@ a.parse(config, ["--foo", "bar", "--wat=1"], onUnknown); // throws Error: Unknow
 
 ### Hand-written and customized output types
 
-By default you derive the result shape with `InferOutput<typeof config>`, but `parse<T>()` also accepts a type you write yourself. `_` (the
-positionals) is always added as `string[]`:
+By default you derive the result shape with `InferOutput`, but `parse()` also accepts a type you write yourself. `_` (the positionals) is
+always added as `string[]`:
 
 ```ts
 const config = a.schema({

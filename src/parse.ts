@@ -1,6 +1,5 @@
 import { parseArgs } from "node:util";
-import type { Argv, Default, GuardToken, Schema, SchemaConfig, UnknownHandler } from "./types";
-import { schema } from "./schema";
+import type { Argv, Default, GuardToken, Schema, UnknownHandler } from "./types";
 import { obj } from "./utils";
 
 type ParseResult = {
@@ -39,7 +38,7 @@ const expandClusters = (args: string[], shorts?: ReadonlyMap<string, string>) =>
  * normalized to long form, but all other schema processing is skipped
  * and you receive raw `parseArgs` output, which is undefined behavior.
  *
- * @param config A schema created with `schema()`.
+ * @param config A schema created with `schema()`. Hand-made partial configs are not accepted.
  * @param args The arguments to parse, typically `process.argv.slice(2)`.
  * @param unknown Optional handler, `guard()` is the recommended way to report unknown flags.
  * @returns The parsed values plus positional arguments under `_`.
@@ -49,16 +48,8 @@ const expandClusters = (args: string[], shorts?: ReadonlyMap<string, string>) =>
  * const args = parse(schema, process.argv.slice(2));
  * ```
  */
-export const parse = <T = Default>(config: Partial<Schema> = {}, args: string[] = [], unknown?: UnknownHandler) => {
-	const { flags } = config;
-	let { options, _shorts: shorts, _bound: bound } = config;
-	if (flags && !bound) {
-		const derived = schema(flags as unknown as SchemaConfig);
-		bound = derived._bound;
-		shorts = derived._shorts;
-		options ??= derived.options;
-	}
-	options ??= {};
+export const parse = <T = Default>(config?: Schema, args: string[] = [], unknown?: UnknownHandler) => {
+	const { options = {}, _shorts: shorts, _bound: bound } = config ?? {};
 	let input = expandClusters(args, bound ? (shorts ?? new Map()) : undefined);
 	if (bound) {
 		for (const [name, spec] of bound) if (spec.pre) for (const fn of spec.pre) input = fn(input, name, spec.short) ?? input;
