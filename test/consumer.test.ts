@@ -7,6 +7,7 @@ import {
 	multiple,
 	parse,
 	pipe,
+	scanExactFlag,
 	schema,
 	string,
 	transformation,
@@ -143,6 +144,26 @@ test("short descriptor without alias does not claim a short output key", () => {
 	// @ts-expect-error descriptor-only shorts have no alias copy processor, so no `s` key exists
 	expect(argv.s).toBeUndefined();
 	expect(argv).toEqual({ _: [], x: "v" });
+});
+
+test("custom preprocessor can scan tokens via scanExactFlag", () => {
+	const upper = () =>
+		action("upper", {
+			pre: (args, name, short) =>
+				scanExactFlag(args, name, short, (input, index, next) => {
+					if (typeof next === "string" && !next.startsWith("-")) input[index + 1] = next.toUpperCase();
+				}),
+		});
+	const list = () =>
+		transformation("list", (argv, name) => {
+			const value = argv[name];
+			if (typeof value === "string") argv[name] = value.split(",");
+		});
+	const config = schema({ foo: pipe(string(), list(), upper()) });
+
+	expect(parse(config, ["--foo", "a,b"])).toEqual({ _: [], foo: ["A", "B"] });
+	expect(parse(config, ["--foo", "a,b", "--", "--foo", "c"])).toEqual({ _: ["--foo", "c"], foo: ["A", "B"] });
+	expect(parse(config, ["--other"])).toEqual({ _: [], other: true });
 });
 
 test("multiple still behaves as builtin flag", () => {

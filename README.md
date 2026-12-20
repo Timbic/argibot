@@ -52,19 +52,21 @@ Returns a schema object to be used inside [`parse()`](#parseconfig-args-unknown)
 
 Type: `Object`
 
-Flag definitions keyed by long flag name (without `--`). Every value must be a [`pipe()`](#piperoot-stages) spec; plain option objects are
+Flag definitions keyed by long flag name (without `--`). Every value must be a [`pipe()`](#piperoot-stages) spec. Plain option objects are
 rejected at compile time.
 
 ### parse(config, args, unknown)
 
 Return: `Object`
 
+// help
+
 #### config
 
 Type: `Object` <br> Default: `{}`
 
-A schema created with [`schema()`](#schemaconfig). Optional: without a schema, short tokens are still normalized to long form (`-z=bar`
-behaves as `--z=bar`, clusters split per character), but no alias canonicalization, coercion, or pre/post processing applies.
+A schema created with [`schema()`](#schemaconfig). If schema is undefined, short tokens are still normalized to long form (`-z=bar` behaves
+as `--z=bar`, clusters split per character), but no alias canonicalization, coercion, or pre/post processing applies.
 
 #### args
 
@@ -91,16 +93,16 @@ Combines a flag type with stages into a single flag spec for [`schema()`](#schem
 Type: `Object`
 
 The flag type defining the underlying value type: [`string()`](#string), [`boolean()`](#boolean), or a custom
-[`flagType()`](#flagtypetype-stage). It must be the first argument.
+[`flagType()`](#flagtypetype-stage).
 
 #### ...stages
 
 Type: `Array<Object>`
 
-Transformation and action stages to apply, in order — transformations first, then actions — each produced by a factory
-([`transformation()`](#transformation_kind-stage)/[`action()`](#action_kind-stage) or a built-in like [`alias()`](#aliasshort)); raw option
-objects are not accepted here, wrap descriptors in a factory instead. Each stage kind may appear only once within its class. Stages' `pre`
-processors run in order before parsing; their `post` processors run in order after it. Violations are compile-time errors.
+Transformation and action stages to apply in order. Each produced by a factory
+([`transformation()`](#transformation_kind-stage)/[`action()`](#action_kind-stage) or a built-in like [`alias()`](#aliasshort)). Raw option
+objects are not accepted here, wrap descriptors in a factory instead. Each stage kind may appear only once within its class. Violations are
+compile-time errors.
 
 ### guard(onUnknown)
 
@@ -113,6 +115,49 @@ Creates an unknown-flag handler for [`parse()`](#parseconfig-args-unknown).
 Type: `Function`
 
 Called once for each parsed option that is not defined in the schema, by its parsed name (unknown shorts in long form, like `--z` for `-z`).
+
+### scanExactFlag(args, name, short, rewrite)
+
+Helper for writing custom preprocessors, so you don't have to scan tokens by hand. Calls `rewrite` for every exact `--name` (or `-short`)
+token in `args`, stopping at the `--` terminator; attached `--name=value` tokens are not visited.
+
+#### args
+
+Type: `Array`
+
+The argument list a preprocessor receives.
+
+#### name
+
+Type: `String`
+
+The long flag name to look for (without `--`).
+
+#### short
+
+Type: `String`
+
+The flag's single-character short alternative, if any (the `short` argument preprocessors receive).
+
+#### rewrite
+
+Type: `Function`
+
+Called with `(args, index, next)` for each matching token — the argument list, the token's index, and the following token — and may mutate
+the list in place, for example to replace the following token:
+
+```ts
+function upper() {
+	return a.action("upper", {
+		pre: (args, name, short) =>
+			a.scanExactFlag(args, name, short, (input, index, next) => {
+				if (typeof next === "string" && !next.startsWith("-")) {
+					input[index + 1] = next.toUpperCase();
+				}
+			}),
+	});
+}
+```
 
 ### flagType(type, stage)
 
@@ -137,54 +182,43 @@ rewrite the argument list), `post` processors (run after parsing), and option fi
 
 Return: `Object`
 
-Creates a custom transformation stage for use in [`pipe()`](#piperoot-stages). Transformations run after parsing and before actions.
+Creates a custom transformation stage for use in [`pipe()`](#piperoot-stages).
 
 #### _kind
 
 Type: `String`
 
 Unique name identifying this stage within a [`pipe()`](#piperoot-stages) call. Each kind may appear only once among transformations in a
-single `pipe()` call; using the same kind name for an action is not a duplicate.
+single `pipe()` call. Using the same kind name for an action is not a duplicate.
 
 #### stage
 
 Type: `Function | Object`
 
-A post-processor, or a `{ pre?, post? }` descriptor. `pre` processors run before parsing and may rewrite the argument list; `post`
-processors run after parsing. A descriptor may also carry option fields such as `short`, `multiple`, and `default`.
+Optional processing and option descriptor. Pass a post-processor directly, or a descriptor with `pre` processors (run before parsing, may
+rewrite the argument list), `post` processors (run after parsing), and option fields such as `short`, `multiple`, and `default`.
 
 ### action(_kind, stage)
 
 Return: `Object`
 
-Creates a custom action stage for use in [`pipe()`](#piperoot-stages). Actions run after parsing and after all transformations, and
-typically derive additional values from the parsed flag (for example, copying it under another key).
+Creates a custom action stage for use in [`pipe()`](#piperoot-stages).
 
 #### _kind
 
 Type: `String`
 
 Unique name identifying this stage within a [`pipe()`](#piperoot-stages) call. Each kind may appear only once among actions in a single
-`pipe()` call; using the same kind name for a transformation is not a duplicate.
+`pipe()` call. Using the same kind name for a transformation is not a duplicate.
 
 #### stage
 
 Type: `Function | Object`
 
-A post-processor, or a `{ pre?, post? }` descriptor. `pre` processors run before parsing and may rewrite the argument list; `post`
-processors run after parsing. A descriptor may also carry option fields such as `short`, `multiple`, and `default`.
+Optional processing and option descriptor. Pass a post-processor directly, or a descriptor with `pre` processors (run before parsing, may
+rewrite the argument list), `post` processors (run after parsing), and option fields such as `short`, `multiple`, and `default`.
 
 **TYPES:**
-
-### string()
-
-Return: `Object`
-
-Defines a string-valued flag for use as the root of [`pipe()`](#piperoot-stages). Accepts `--flag <string>` or `--flag=<string>`.
-
-Doesn't accept a following argument starting with `-` as the value: `--flag -42` leaves the flag empty (`{ flag: "" }`) and parses `-42` as
-its own flags, while `--flag=-42` yields `{ flag: "-42" }`. Likewise, a missing value (`--flag` alone or before another option) yields
-`{ flag: "" }`.
 
 ### boolean()
 
@@ -193,6 +227,15 @@ Return: `Object`
 Defines a boolean flag for use as the root of [`pipe()`](#piperoot-stages). Accepts `--flag`, `--flag=<anything>`, and `--flag <anything>`:
 the token following the flag is always consumed as its value unless it starts with `-`, coerced to `false` only when it is `false`
 case-insensitively and to `true` otherwise. Also accepts the negated `--no-flag` form.
+
+### string()
+
+Return: `Object`
+
+Defines a string-valued flag for use as the root of [`pipe()`](#piperoot-stages). Accepts `--flag <string>` or `--flag=<string>`.
+
+Doesn't accept a following argument starting with `-` as the value: `--flag -42` leaves the flag empty (`{ flag: "" }`) and parses `-42` as
+its own flags. Instead use `--flag=-42` to get `{ flag: "-42" }`.
 
 **TRANSFORMATIONS:**
 
@@ -204,23 +247,6 @@ Converts numeric string values to numbers, for use inside [`pipe()`](#piperoot-s
 inferred output type is `string | number`. Combined with [`multiple()`](#multiple), every collected value is converted.
 
 **ACTIONS:**
-
-### alias(short)
-
-Return: `Object`
-
-Adds a single-character short alternative for a flag, for use inside [`pipe()`](#piperoot-stages). The parsed value is available under both
-the flag name and the short key in the output.
-
-Use each short only once per schema, and avoid shorts that collide with single-character flag names (`--x` gets `-x` by default). Such
-collisions lead to undefined behavior: which flag receives `-x` input and which value the shared key holds depends on the actions and
-transformations involved. Reusing the same short in separate schemas is fine.
-
-#### short
-
-Type: `String`
-
-Exactly one character (`parseArgs` limitation).
 
 ### multiple()
 
@@ -239,8 +265,24 @@ in the inferred output.
 
 Type: `String | Boolean | Array`
 
-The default value. It must match the flag's type (an array when combined with [`multiple()`](#multiple)); [`pipe()`](#piperoot-stages)
-rejects mismatches.
+The default value. It must match the flag's type (an array when combined with [`multiple()`](#multiple)).
+
+### alias(short)
+
+Return: `Object`
+
+Adds a single-character short alternative for a flag, for use inside [`pipe()`](#piperoot-stages). The parsed value is available under both
+the flag name and the short key in the output.
+
+Use each short only once per schema, and avoid shorts that collide with single-character flag names (`--x` gets `-x` by default). Such
+collisions lead to undefined behavior: which flag receives `-x` input and which value the shared key holds depends on the actions and
+transformations involved. Reusing the same short in separate schemas is fine.
+
+#### short
+
+Type: `String`
+
+Exactly one character (`parseArgs` limitation).
 
 ## Advanced Usage
 
@@ -253,57 +295,73 @@ descriptor with `pre`/`post` processors and option fields (`short`, `multiple`, 
 ```ts
 import * as a from "argibot";
 
-// a custom transformation: runs after parsing, before actions
-const upper = () =>
-	a.transformation("upper", (argv, name) => {
+// a custom transformation: changes the data itself ("a,b" -> ["a", "b"])
+function array() {
+	return a.transformation("array", (argv, name) => {
 		const value = argv[name];
-		if (typeof value === "string") argv[name] = value.toUpperCase();
+		if (typeof value === "string") {
+			argv[name] = value.split(",");
+		}
 	});
+}
 
-// a custom action: runs after all transformations, and can derive new values
-const tag = () =>
-	a.action("tag", (argv, name) => {
+// a custom action
+function tag() {
+	return a.action("tag", (argv, name) => {
 		argv.tagged = argv[name];
 	});
+}
 
-const config = a.schema({ foo: a.pipe(a.string(), upper(), tag()) });
-a.parse(config, ["--foo", "abc"]);
-// { _: [], foo: "ABC", tagged: "ABC" }
+const config = a.schema({
+	foo: a.pipe(a.string(), array(), tag()),
+});
+
+a.parse(config, ["--foo", "a,b"]);
+// { _: [], foo: ["a", "b"], tagged: ["a", "b"] }
 ```
 
 The same pattern works for a custom flag type used as the root of [`pipe()`](#piperoot-stages):
 
 ```ts
-const shout = () =>
-	a.flagType("string", {
+// a custom `string` type
+function shout() {
+	return a.flagType("string", {
 		post: (argv, name) => {
 			const value = argv[name];
 			if (typeof value === "string") argv[name] = value.toUpperCase();
 		},
 	});
+}
 
-const config = a.schema({ foo: a.pipe(shout(), a.alias("f")) });
+const config = a.schema({
+	foo: a.pipe(shout(), a.alias("f")),
+});
+
 a.parse(config, ["-f", "abc"]);
 // { _: [], foo: "ABC", f: "ABC" }
 ```
 
 ### A custom unknown handler instead of `guard()`
 
-[`guard()`](#guardonunknown) only reports each unknown flag by its parsed name — note unknown shorts are reported in long form (`--z` for
-`-z`), since preprocessing rewrites them before tokenization. Passing your own `UnknownHandler` to [`parse()`](#parseconfig-args-unknown)
-instead gives you every parsed token — options (with their name, raw form, and value), positionals, and the `--` terminator — plus the
-resolved options, so you can react however you like (here: fail fast):
+[`guard()`](#guardonunknown) only reports each unknown flag by its parsed name. Passing your own `UnknownHandler` to
+[`parse()`](#parseconfig-args-unknown) instead gives you every parsed token, options (with their name, raw form, and value), positionals,
+the `--` terminator and the resolved options, so you can react however you like (here: fail fast):
 
 ```ts
 import * as a from "argibot";
 
-const config = a.schema({ foo: a.pipe(a.string(), a.alias("f")) });
-
-const onUnknown: a.UnknownHandler = (tokens, options) => {
+// a custom handler
+function onUnknown(tokens, options): a.UnknownHandler {
 	for (const token of tokens) {
-		if (token.kind === "option" && !(token.name in options)) throw new Error(`Unknown flag: ${token.rawName}`);
+		if (token.kind === "option" && !(token.name in options)) {
+			throw new Error(`Unknown flag: ${token.rawName}`);
+		}
 	}
-};
+}
+
+const config = a.schema({
+	foo: a.pipe(a.string(), a.alias("f")),
+});
 
 a.parse(config, ["--foo", "bar", "--wat=1"], onUnknown); // throws Error: Unknown flag: --wat
 ```
@@ -324,26 +382,30 @@ interface Args {
 	n: number;
 }
 
-const argv = a.parse<Args>(config, ["--foo", "x", "--n", "42"]);
-// argv.foo: string, argv.n: number, argv._: string[]
+const args = a.parse<Args>(config, ["--foo", "x", "--n", "42"]);
+// args.foo: string, args.n: number, args._: string[]
 ```
 
-This is only a type assertion — nothing checks it against the schema or the actual input at runtime, so on missing input `argv.foo` will be
+This is only a type assertion. Nothing checks it against the schema or the actual input at runtime, so on missing input `argv.foo` will be
 `undefined` despite the type.
 
 You can also teach inference about a custom action by reusing a built-in kind, exactly as `alias()` does. Naming the action `"alias"` and
 giving it a `short` makes `InferOutput` add the short key to the result type, no hand-written type needed:
 
 ```ts
-const rename = () =>
-	a.action("alias", {
+function rename() {
+	return a.action("alias", {
 		short: "z",
 		post: (argv, name, short) => {
 			if (argv[name] !== undefined) argv[short!] = argv[name];
 		},
 	});
+}
 
-const config = a.schema({ foo: a.pipe(a.string(), rename()) });
+const config = a.schema({
+	foo: a.pipe(a.string(), rename()),
+});
+
 type Out = a.InferOutput<typeof config>; // { foo?: string; z?: string }
 
 a.parse<Out>(config, ["-z", "abc"]);
@@ -354,12 +416,16 @@ The same idea applies to a custom transformation's payload type, by casting to `
 flag's value type:
 
 ```ts
-const date = () =>
-	a.transformation("date", (argv, name) => {
+function date() {
+	return a.transformation("date", (argv, name) => {
 		argv[name] = new Date(argv[name] as string);
 	}) as unknown as a.Transformation<"date", Date>;
+}
 
-const config = a.schema({ when: a.pipe(a.string(), date()) });
+const config = a.schema({
+	when: a.pipe(a.string(), date()),
+});
+
 type Out = a.InferOutput<typeof config>; // { when?: Date }
 ```
 

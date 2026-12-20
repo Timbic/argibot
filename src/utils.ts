@@ -12,6 +12,16 @@ export const mapFlag = (fn: (value: unknown) => unknown) => (argv: Argv, name: s
 	else if (value !== undefined) argv[name] = fn(value);
 };
 
+/**
+ * Calls `rewrite` for every exact `--name` (or `-short`) token in `args`,
+ * stopping at the `--` terminator. `rewrite` receives the argument list,
+ * the token's index, and the following token, and may mutate the list in
+ * place (for example, replace or remove the following token). Attached
+ * `--name=value` tokens are not visited.
+ *
+ * Intended for custom preprocessors, which otherwise have to scan tokens
+ * manually; `string()` and `boolean()` are built on it.
+ */
 export const scanExactFlag = (
 	args: string[],
 	name: string,

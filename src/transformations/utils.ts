@@ -23,10 +23,10 @@ export type Transformation<K extends string = string, V = true> = WithKind<"tran
  *
  * @example
  * ```ts
- * const upper = () =>
- * 	transformation("upper", (argv, name) => {
+ * const array = () =>
+ * 	transformation("array", (argv, name) => {
  * 		const value = argv[name];
- * 		if (typeof value === "string") argv[name] = value.toUpperCase();
+ * 		if (typeof value === "string") argv[name] = value.split(",");
  * 	});
  * ```
  */
