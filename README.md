@@ -34,7 +34,7 @@ const schema = a.schema({
 
 // (optional) Infer the type
 type Schema = a.InferOutput<typeof schema>;
-// { template?: string[]; t?: string[]; count: string | number; help?: boolean; h?: boolean; _: string[] }
+// { template?: string[]; t?: string[]; count: string | number; help?: boolean; h?: boolean }
 
 // parse the arguments
 const args = a.parse<Schema>(schema, process.argv.slice(2));
@@ -344,7 +344,7 @@ const rename = () =>
 	});
 
 const config = a.schema({ foo: a.pipe(a.string(), rename()) });
-type Out = a.InferOutput<typeof config>; // { foo?: string; z?: string; _: string[] }
+type Out = a.InferOutput<typeof config>; // { foo?: string; z?: string }
 
 a.parse<Out>(config, ["-z", "abc"]);
 // { _: [], foo: "abc", z: "abc" }
@@ -360,7 +360,7 @@ const date = () =>
 	}) as unknown as a.Transformation<"date", Date>;
 
 const config = a.schema({ when: a.pipe(a.string(), date()) });
-type Out = a.InferOutput<typeof config>; // { when?: Date; _: string[] }
+type Out = a.InferOutput<typeof config>; // { when?: Date }
 ```
 
 ## Known limitations

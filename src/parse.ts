@@ -39,8 +39,10 @@ const expandClusters = (args: string[], shorts?: ReadonlyMap<string, string>) =>
  * normalized to long form, but all other schema processing is skipped
  * and you receive raw `parseArgs` output, which is undefined behavior.
  *
- * @param config - A schema created with `schema()`. Optional, and may be
- *   partial (for example, options/flags supplied manually).
+ * @param config - A schema created with `schema()`. Optional. A partial
+ *   config is accepted, but one that omits `flags` skips alias
+ *   canonicalization and pre/post processing (short tokens are only
+ *   normalized to long form) and yields undefined behavior.
  * @param args - The arguments to parse, without the `node`/script path —
  *   typically `process.argv.slice(2)`. Defaults to an empty list.
  * @param unknown - Optional handler called with the parsed tokens and

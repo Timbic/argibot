@@ -9,9 +9,10 @@ import type { FlagSpec, Schema, SchemaConfig } from "./types";
  *
  * Single-character flag names automatically act as their own short
  * (`--x` accepts `-x`), and short flags can be combined into a group (`-abc`),
- * treated per POSIX convention: each character is its own flag and the last
- * one may take a value (`-abc val` or `-abc=val`). Each short should be used
- * by only one flag per schema (see `alias()`).
+ * treated per POSIX convention: each character is its own flag and only the
+ * last one may take a value — a following token only when declared `string`
+ * or `boolean` (`-abc val`), while `=value` always attaches (`-abc=val`).
+ * Each short should be used by only one flag per schema (see `alias()`).
  *
  * The schema captures the specs as they are at call time; later mutations
  * to the config objects have no effect.

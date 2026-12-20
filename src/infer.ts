@@ -60,8 +60,6 @@ type FromConfig<C extends SchemaConfig> = Prettify<
 		[K in keyof C as OutputRequired<C[K]> extends true ? KeysOf<C[K], K & string> : never]: OutputValue<C[K]>;
 	} & {
 		[K in keyof C as OutputRequired<C[K]> extends true ? never : KeysOf<C[K], K & string>]?: OutputValue<C[K]>;
-	} & {
-		_: string[];
 	}
 >;
 
@@ -72,7 +70,7 @@ type FromConfig<C extends SchemaConfig> = Prettify<
  * ```ts
  * const config = schema({ port: pipe(string(), fallback("3000")) });
  *
- * type MySchema = InferOutput<typeof config>; // { port: string; _: string[] }
+ * type MySchema = InferOutput<typeof config>; // { port: string }
  *
  * const argv = parse<MySchema>(config, args);
  * ```
