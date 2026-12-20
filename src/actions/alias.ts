@@ -18,7 +18,7 @@ type SingleChar<S extends string> = S extends `${infer _}${infer R}` ? (R extend
  * @param short - Exactly one character (`parseArgs` limitations).
  * @returns An action stage for use inside `pipe()`.
  */
-export const alias = <S extends string>(short: S & SingleChar<S>): Action<"alias", S> =>
+export const alias = <S extends string>(short: S & SingleChar<S>) =>
 	action("alias", {
 		short,
 		post: (argv, name, flagShort) => {

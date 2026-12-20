@@ -1,9 +1,9 @@
 import { mapFlag, scanExactFlag } from "~/utils";
 import { flagType } from "./utils";
 
-const coerceBoolean = (value: unknown): boolean => (typeof value === "boolean" ? value : String(value).toLowerCase() !== "false");
+const coerceBoolean = (value: unknown) => (typeof value === "boolean" ? value : String(value).toLowerCase() !== "false");
 
-const protectBoolean = (args: string[], name: string, short?: string): void =>
+const protectBoolean = (args: string[], name: string, short?: string) =>
 	scanExactFlag(args, name, short, (input, index, next) => {
 		if (typeof next === "string" && !next.startsWith("-")) {
 			input[index] = `--${name}=${next}`;

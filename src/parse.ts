@@ -9,7 +9,7 @@ type ParseResult = {
 	tokens?: readonly GuardToken[];
 };
 
-const expandClusters = (args: string[], shorts?: ReadonlyMap<string, string>): string[] => {
+const expandClusters = (args: string[], shorts?: ReadonlyMap<string, string>) => {
 	const out: string[] = [];
 	for (let i = 0; i < args.length; i++) {
 		const token = args[i];
@@ -55,7 +55,7 @@ const expandClusters = (args: string[], shorts?: ReadonlyMap<string, string>): s
  * const argv = parse(config, process.argv.slice(2));
  * ```
  */
-export const parse = <T = Default>(config: Partial<Schema> = {}, args: string[] = [], unknown?: UnknownHandler): Argv<T> => {
+export const parse = <T = Default>(config: Partial<Schema> = {}, args: string[] = [], unknown?: UnknownHandler) => {
 	const { flags } = config;
 	let { options, _shorts: shorts, _bound: bound } = config;
 	if (flags && !bound) {

@@ -11,5 +11,5 @@ import { action, type Action } from "./utils";
  * @param value - The default value.
  * @returns An action stage for use inside `pipe()`.
  */
-export const fallback = <V extends FlagOption["default"]>(value: V): Action<"fallback", V> =>
+export const fallback = <V extends FlagOption["default"]>(value: V) =>
 	action("fallback", { default: value }) as unknown as Action<"fallback", V>;

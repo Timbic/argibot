@@ -63,10 +63,7 @@ type ValidStages<R extends FlagType, S extends readonly unknown[]> =
  * const config = schema({ age: pipe(string(), number(), fallback("42")) });
  * ```
  */
-export const pipe = <R extends FlagType, const S extends readonly PipeStage[]>(
-	root: R,
-	...stages: S & ValidStages<R, S>
-): PipeSpec<R, S> => {
+export const pipe = <R extends FlagType, const S extends readonly PipeStage[]>(root: R, ...stages: S & ValidStages<R, S>) => {
 	const spec = {} as FlagSpec;
 	for (const part of [root, ...stages] as unknown as (StageDescriptor & { type?: FlagSpec["type"] })[]) {
 		const { pre, post } = part;

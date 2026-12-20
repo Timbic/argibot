@@ -52,7 +52,8 @@ Returns a schema object to be used inside [`parse()`](#parseconfig-args-unknown)
 
 Type: `Object`
 
-Flag definitions keyed by long flag name (without `--`).
+Flag definitions keyed by long flag name (without `--`). Every value must be a [`pipe()`](#piperoot-stages) spec; plain option objects are
+rejected at compile time.
 
 ### parse(config, args, unknown)
 
@@ -111,7 +112,7 @@ Creates an unknown-flag handler for [`parse()`](#parseconfig-args-unknown).
 
 Type: `Function`
 
-Called once for each parsed option that is not defined in the schema.
+Called once for each parsed option that is not defined in the schema, by its parsed name (unknown shorts in long form, like `--z` for `-z`).
 
 ### flagType(type, stage)
 
@@ -369,6 +370,8 @@ type Out = a.InferOutput<typeof config>; // { when?: Date; _: string[] }
 - **Only `string` and `boolean` flag types**, as imposed by `parseArgs`. There is no native number, array, or object type (but there are
   transformations).
 - **`--no-` negation only works for [`boolean()`](#boolean) flags.**
+- **A [`boolean()`](#boolean) flag consumes the next non-dash token as its value** (coerced to `false` only when it is `false`
+  case-insensitively), so `--verbose rest` does not leave `rest` as a positional.
 - **Repeating a flag without [`multiple()`](#multiple) is last-wins**; earlier values are lost.
 - **The `pipe()` rules are compile-time only.** Bypassing them from plain JavaScript leads to undefined behavior.
 - **Values in `schema()` must be [`pipe()`](#piperoot-stages) specs.** Plain `{ type, short?, … }` objects are rejected at compile time (and
@@ -377,8 +380,9 @@ type Out = a.InferOutput<typeof config>; // { when?: Date; _: string[] }
 - **Short aliases are a single character** (`parseArgs` limitation). Colliding with a single-character flag name (which automatically acts
   as its own short) leads to undefined behavior.
 - **No attached short values without `=`:** `-fbar` is parsed as a cluster of single-character flags, not as `-f` with value `"bar"` — use
-  `-f=bar` or `-f bar`. Likewise, only the last character of a cluster may take a value. An unknown short carrying `=value` is normalized to
-  long form, so `-z=bar` yields `{ z: "bar" }` even when `z` is not in the schema.
+  `-f=bar` or `-f bar`. Likewise, only the last character of a cluster may take a value (a separate token only when declared
+  [`string()`](#string) or [`boolean()`](#boolean)). An unknown short carrying `=value` is normalized to long form, so `-z=bar` yields
+  `{ z: "bar" }` even when `z` is not in the schema.
 - **A [`string()`](#string) flag will not consume a following token starting with `-`** as its value (`--foo -42` yields `{ foo: "" }` and
   parses `-42` as its own flags); use `--foo=-42`. A missing value also yields `""` rather than `undefined` or an error.
 
@@ -397,8 +401,8 @@ type Out = a.InferOutput<typeof config>; // { when?: Date; _: string[] }
   no automatic number casting (instead: [`number()`](#number)) and last-wins repeats (instead: [`multiple()`](#multiple))
 - Missing: multi-character/multiple aliases (instead: [`alias()`](#aliasshort)), type-driven defaults (instead:
   [`fallback()`](#fallbackvalue))
-- Short clusters: each character is its own flag, and only a last character declared [`string()`](#string) takes a separate value
-  (undeclared ones stay boolean unless carrying `=value`, unlike `mri`)
+- Short clusters: each character is its own flag, and only a last character takes a value (a separate token only when declared
+  [`string()`](#string) or [`boolean()`](#boolean); an attached `=value` always attaches, unlike `mri`)
 - `options.unknown` is replaced by [`guard()`](#guardonunknown), except parsing continues instead of terminating
 - Added: inferred output types and custom stages
   ([`transformation()`](#transformation_kind-stage)/[`action()`](#action_kind-stage)/[`flagType()`](#flagtypetype-stage))
@@ -408,8 +412,8 @@ type Out = a.InferOutput<typeof config>; // { when?: Date; _: string[] }
 - Flags must be declared with their type, numbers are not cast automatically (instead: [`number()`](#number)), and repeats are last-wins
   (instead: [`multiple()`](#multiple))
 - Missing: `opts.stopEarly`, `opts['--']`, dot-notation nesting, and slash-breaks
-- Short clusters: only a last character declared [`string()`](#string) takes a separate value (undeclared ones stay boolean unless carrying
-  `=value`), and no slash-breaks (`-I/foo/bar` splits into flags instead of `I: '/foo/bar'`)
+- Short clusters: only a last character takes a value (a separate token only when declared [`string()`](#string) or [`boolean()`](#boolean);
+  an attached `=value` always attaches), and no slash-breaks (`-I/foo/bar` splits into flags instead of `I: '/foo/bar'`)
 - `opts.unknown` is replaced by [`guard()`](#guardonunknown), except unknown flags cannot be excluded from the output
 
 #### yargs-parser
@@ -421,7 +425,8 @@ type Out = a.InferOutput<typeof config>; // { when?: Date; _: string[] }
   [`fallback()`](#fallbackvalue)
 - Missing `parser.detailed()` (a custom [`UnknownHandler`](#parseconfig-args-unknown) is only a partial replacement)
 - Short clusters are always split per character (no `short-option-groups` toggle), only a last character takes a value (a separate token
-  only when declared [`string()`](#string); an attached `=value` always attaches), and no slash-breaks (`-I/foo/bar`)
+  only when declared [`string()`](#string) or [`boolean()`](#boolean); an attached `=value` always attaches), and no slash-breaks
+  (`-I/foo/bar`)
 - Added: [`guard()`](#guardonunknown) unknown-flag reporting, which `yargs-parser` does not have
 
 ## Benchmarks

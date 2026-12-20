@@ -37,5 +37,5 @@ export type FlagTypeOf<T extends FlagType["type"] = FlagType["type"], D = object
  * 	});
  * ```
  */
-export const flagType = <T extends FlagType["type"], const D extends StageInput = StageInput>(type: T, stage?: D): FlagTypeOf<T, D> =>
+export const flagType = <T extends FlagType["type"], const D extends StageInput = StageInput>(type: T, stage?: D) =>
 	({ type, ...(stage ? makeStage(type, stage) : {}) }) as unknown as FlagTypeOf<T, D>;
