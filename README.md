@@ -27,9 +27,9 @@ import * as a from "argibot";
 
 // define a schema
 const schema = a.schema({
-	template: a.pipe(a.string(), a.multiple(), a.alias("t")),
-	count: a.pipe(a.string(), a.number(), a.fallback("10")),
-	help: a.pipe(a.boolean(), a.alias("h")),
+  template: a.pipe(a.string(), a.multiple(), a.alias("t")),
+  count: a.pipe(a.string(), a.number(), a.fallback("10")),
+  help: a.pipe(a.boolean(), a.alias("h")),
 });
 
 // (optional) Infer the type
@@ -148,14 +148,14 @@ the list in place, for example to replace the following token:
 
 ```ts
 function upper() {
-	return a.action("upper", {
-		pre: (args, name, short) =>
-			a.scanExactFlag(args, name, short, (input, index, next) => {
-				if (typeof next === "string" && !next.startsWith("-")) {
-					input[index + 1] = next.toUpperCase();
-				}
-			}),
-	});
+  return a.action("upper", {
+    pre: (args, name, short) =>
+      a.scanExactFlag(args, name, short, (input, index, next) => {
+        if (typeof next === "string" && !next.startsWith("-")) {
+          input[index + 1] = next.toUpperCase();
+        }
+      }),
+  });
 }
 ```
 
@@ -218,7 +218,7 @@ Type: `Function | Object`
 Optional processing and option descriptor. Pass a post-processor directly, or a descriptor with `pre` processors (run before parsing, may
 rewrite the argument list), `post` processors (run after parsing), and option fields such as `short`, `multiple`, and `default`.
 
-**TYPES:**
+**-------TYPES-------**
 
 ### boolean()
 
@@ -237,7 +237,7 @@ Defines a string-valued flag for use as the root of [`pipe()`](#piperoot-stages)
 Doesn't accept a following argument starting with `-` as the value: `--flag -42` leaves the flag empty (`{ flag: "" }`) and parses `-42` as
 its own flags. Instead use `--flag=-42` to get `{ flag: "-42" }`.
 
-**TRANSFORMATIONS:**
+**--------TRANSFORMATIONS--------**
 
 ### number()
 
@@ -246,7 +246,7 @@ Return: `Object`
 Converts numeric string values to numbers, for use inside [`pipe()`](#piperoot-stages). Non-numeric values are left unchanged, so the
 inferred output type is `string | number`. Combined with [`multiple()`](#multiple), every collected value is converted.
 
-**ACTIONS:**
+**---------ACTIONS---------**
 
 ### multiple()
 
@@ -295,25 +295,25 @@ descriptor with `pre`/`post` processors and option fields (`short`, `multiple`, 
 ```ts
 import * as a from "argibot";
 
-// a custom transformation: changes the data itself ("a,b" -> ["a", "b"])
+// a custom transformation
 function array() {
-	return a.transformation("array", (argv, name) => {
-		const value = argv[name];
-		if (typeof value === "string") {
-			argv[name] = value.split(",");
-		}
-	});
+  return a.transformation("array", (argv, name) => {
+    const value = argv[name];
+    if (typeof value === "string") {
+      argv[name] = value.split(",");
+    }
+  });
 }
 
 // a custom action
 function tag() {
-	return a.action("tag", (argv, name) => {
-		argv.tagged = argv[name];
-	});
+  return a.action("tag", (argv, name) => {
+    argv.tagged = argv[name];
+  });
 }
 
 const config = a.schema({
-	foo: a.pipe(a.string(), array(), tag()),
+  foo: a.pipe(a.string(), array(), tag()),
 });
 
 a.parse(config, ["--foo", "a,b"]);
@@ -325,18 +325,18 @@ The same pattern works for a custom flag type used as the root of [`pipe()`](#pi
 ```ts
 // a custom `string` type
 function shout() {
-	return a.flagType("string", {
-		post: (argv, name) => {
-			const value = argv[name];
-			if (typeof value === "string") {
-				argv[name] = value.toUpperCase();
-			}
-		},
-	});
+  return a.flagType("string", {
+    post: (argv, name) => {
+      const value = argv[name];
+      if (typeof value === "string") {
+        argv[name] = value.toUpperCase();
+      }
+    },
+  });
 }
 
 const config = a.schema({
-	foo: a.pipe(shout(), a.alias("f")),
+  foo: a.pipe(shout(), a.alias("f")),
 });
 
 a.parse(config, ["-f", "abc"]);
@@ -354,15 +354,15 @@ import * as a from "argibot";
 
 // a custom handler
 function onUnknown(tokens, options): a.UnknownHandler {
-	for (const token of tokens) {
-		if (token.kind === "option" && !(token.name in options)) {
-			throw new Error(`Unknown flag: ${token.rawName}`);
-		}
-	}
+  for (const token of tokens) {
+    if (token.kind === "option" && !(token.name in options)) {
+      throw new Error(`Unknown flag: ${token.rawName}`);
+    }
+  }
 }
 
 const config = a.schema({
-	foo: a.pipe(a.string(), a.alias("f")),
+  foo: a.pipe(a.string(), a.alias("f")),
 });
 
 a.parse(config, ["--foo", "bar", "--wat=1"], onUnknown); // throws Error: Unknown flag: --wat
@@ -375,13 +375,13 @@ positionals) is always added as `string[]`:
 
 ```ts
 const config = a.schema({
-	foo: a.pipe(a.string()),
-	n: a.pipe(a.string(), a.number()),
+  foo: a.pipe(a.string()),
+  n: a.pipe(a.string(), a.number()),
 });
 
 interface Args {
-	foo: string;
-	n: number;
+  foo: string;
+  n: number;
 }
 
 const args = a.parse<Args>(config, ["--foo", "x", "--n", "42"]);
@@ -396,18 +396,18 @@ giving it a `short` makes `InferOutput` add the short key to the result type, no
 
 ```ts
 function rename() {
-	return a.action("alias", {
-		short: "z",
-		post: (argv, name, short) => {
-			if (argv[name] !== undefined) {
-				argv[short!] = argv[name];
-			}
-		},
-	});
+  return a.action("alias", {
+    short: "z",
+    post: (argv, name, short) => {
+      if (argv[name] !== undefined) {
+        argv[short!] = argv[name];
+      }
+    },
+  });
 }
 
 const config = a.schema({
-	foo: a.pipe(a.string(), rename()),
+  foo: a.pipe(a.string(), rename()),
 });
 
 type Out = a.InferOutput<typeof config>; // { foo?: string; z?: string }
@@ -421,13 +421,13 @@ flag's value type:
 
 ```ts
 function date() {
-	return a.transformation("date", (argv, name) => {
-		argv[name] = new Date(argv[name] as string);
-	}) as unknown as a.Transformation<"date", Date>;
+  return a.transformation("date", (argv, name) => {
+    argv[name] = new Date(argv[name] as string);
+  }) as unknown as a.Transformation<"date", Date>;
 }
 
 const config = a.schema({
-	when: a.pipe(a.string(), date()),
+  when: a.pipe(a.string(), date()),
 });
 
 type Out = a.InferOutput<typeof config>; // { when?: Date }
