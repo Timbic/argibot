@@ -45,17 +45,15 @@ type ValidStages<R extends FlagType, S extends readonly unknown[]> =
 /**
  * Combines a flag type with stages into a single flag spec for `schema()`.
  *
- * The first argument is the root flag type (`string()`, `boolean()`, or a
- * custom `flagType()`); the following arguments are stages produced by
- * factories — transformations first, then actions. Raw option objects are
- * not accepted: wrap descriptors in `flagType()`/`action()`/`transformation()`.
- * Each stage kind may appear only once within its class. Violations are
- * compile-time errors.
- * Stages' `pre` processors run in order before parsing, their `post`
- * processors in order after it.
+ * The first argument is the root flag type. The following arguments are stages
+ * produced by factories: transformations first, then actions.
  *
- * @param root - The flag type defining the underlying value type.
- * @param stages - Transformation and action stages to apply, in order.
+ * Raw option objects are not accepted.
+ *
+ * Each stage kind may appear only once within its class. Violations are compile-time errors.
+ *
+ * @param root The flag type defining the underlying value type.
+ * @param stages Transformation and action stages to apply, in order.
  * @returns A flag spec for use in `schema()`.
  *
  * @example

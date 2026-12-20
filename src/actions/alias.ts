@@ -10,10 +10,8 @@ type SingleChar<S extends string> = S extends `${infer _}${infer R}` ? (R extend
  *
  * Use each short only once per schema, and avoid shorts that collide
  * with single-character flag names (`--x` gets `-x` by default). Such
- * collisions lead to undefined behavior: which flag receives `-x` input
- * and which value the shared key holds depends on the actions and
- * transformations involved. Reusing the same short in separate schemas
- * is fine.
+ * collisions lead to undefined behavior. Reusing the same short in
+ * separate schemas is fine.
  *
  * @param short - Exactly one character (`parseArgs` limitations).
  * @returns An action stage for use inside `pipe()`.

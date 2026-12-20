@@ -328,7 +328,9 @@ function shout() {
 	return a.flagType("string", {
 		post: (argv, name) => {
 			const value = argv[name];
-			if (typeof value === "string") argv[name] = value.toUpperCase();
+			if (typeof value === "string") {
+				argv[name] = value.toUpperCase();
+			}
 		},
 	});
 }
@@ -397,7 +399,9 @@ function rename() {
 	return a.action("alias", {
 		short: "z",
 		post: (argv, name, short) => {
-			if (argv[name] !== undefined) argv[short!] = argv[name];
+			if (argv[name] !== undefined) {
+				argv[short!] = argv[name];
+			}
 		},
 	});
 }
@@ -433,67 +437,51 @@ type Out = a.InferOutput<typeof config>; // { when?: Date }
 
 ### By design:
 
-- **Only `string` and `boolean` flag types**, as imposed by `parseArgs`. There is no native number, array, or object type (but there are
-  transformations).
+- **Only `string` and `boolean` flag types**, as imposed by `parseArgs`.
 - **`--no-` negation only works for [`boolean()`](#boolean) flags.**
-- **A [`boolean()`](#boolean) flag consumes the next non-dash token as its value** (coerced to `false` only when it is `false`
-  case-insensitively), so `--verbose rest` does not leave `rest` as a positional.
-- **Repeating a flag without [`multiple()`](#multiple) is last-wins**; earlier values are lost.
 - **The `pipe()` rules are compile-time only.** Bypassing them from plain JavaScript leads to undefined behavior.
 - **Values in `schema()` must be [`pipe()`](#piperoot-stages) specs.** Plain `{ type, short?, … }` objects are rejected at compile time (and
-  remain undefined behavior from plain JavaScript). Likewise, calling `parse()` without a `schema()` (or with a hand-built partial config)
-  skips alias canonicalization and pre/post processing — short tokens are only normalized to long form — and yields undefined behavior.
+  remain undefined behavior from plain JavaScript).
 - **Short aliases are a single character** (`parseArgs` limitation). Colliding with a single-character flag name (which automatically acts
   as its own short) leads to undefined behavior.
-- **No attached short values without `=`:** `-fbar` is parsed as a cluster of single-character flags, not as `-f` with value `"bar"` — use
-  `-f=bar` or `-f bar`. Likewise, only the last character of a cluster may take a value (a separate token only when declared
-  [`string()`](#string) or [`boolean()`](#boolean)). An unknown short carrying `=value` is normalized to long form, so `-z=bar` yields
-  `{ z: "bar" }` even when `z` is not in the schema.
-- **A [`string()`](#string) flag will not consume a following token starting with `-`** as its value (`--foo -42` yields `{ foo: "" }` and
-  parses `-42` as its own flags); use `--foo=-42`. A missing value also yields `""` rather than `undefined` or an error.
+- **No attached short values without `=`:** `-fbar` is parsed as a cluster of single-character flags, not as `-f` with value `"bar"`. Use
+  `-f=bar` ( or `-f bar` if flag is defined inside a schema) instead.
 
 ### May change in future:
 
-- **Node.js only.** Built on `node:util`'s `parseArgs` (build target `node22`); no browser support, and other runtimes are untested.
+- **Node.js only.** Built on `node:util`'s `parseArgs` (build target `node22`). No browser support.
 - **Flat flags only.** No nested/dotted objects (`--foo.bar` stays a literal `"foo.bar"` key), no subcommands, and no named/typed
-  positionals — all positionals land undifferentiated under `_`. `_` is reserved for positionals and cannot be used as a flag name.
+  positionals. All positionals land undifferentiated under `_`.
 - **Each short may be used by only one flag per schema** (I already have an idea on how to solve this).
 
 ## Comparison
 
 #### mri
 
-- Flags are declared with their type up front ([`string()`](#string)/[`boolean()`](#boolean) instead of `opts.string`/`opts.boolean`), with
-  no automatic number casting (instead: [`number()`](#number)) and last-wins repeats (instead: [`multiple()`](#multiple))
-- Missing: multi-character/multiple aliases (instead: [`alias()`](#aliasshort)), type-driven defaults (instead:
-  [`fallback()`](#fallbackvalue))
-- Short clusters: each character is its own flag, and only a last character takes a value (a separate token only when declared
-  [`string()`](#string) or [`boolean()`](#boolean); an attached `=value` always attaches, unlike `mri`)
-- `options.unknown` is replaced by [`guard()`](#guardonunknown), except parsing continues instead of terminating
-- Added: inferred output types and custom stages
-  ([`transformation()`](#transformation_kind-stage)/[`action()`](#action_kind-stage)/[`flagType()`](#flagtypetype-stage))
+- No automatic number catsing (use [`number()`](#number) instead)
+- No automatic multiple flags (use [`multiple()`](#multiple) isntead)
+- Alias can only be one character long (`parseArgs` limitation)
+- Short clusters: each character is its own flag, and only a last character takes a value (a separate token only when declared, an attached
+  `=value` always attaches, unlike `mri`)
 
 #### minimist
 
-- Flags must be declared with their type, numbers are not cast automatically (instead: [`number()`](#number)), and repeats are last-wins
-  (instead: [`multiple()`](#multiple))
+- No automatic number catsing (use [`number()`](#number) instead)
+- No automatic multiple flags (use [`multiple()`](#multiple) isntead)
 - Missing: `opts.stopEarly`, `opts['--']`, dot-notation nesting, and slash-breaks
-- Short clusters: only a last character takes a value (a separate token only when declared [`string()`](#string) or [`boolean()`](#boolean);
-  an attached `=value` always attaches), and no slash-breaks (`-I/foo/bar` splits into flags instead of `I: '/foo/bar'`)
-- `opts.unknown` is replaced by [`guard()`](#guardonunknown), except unknown flags cannot be excluded from the output
+- Short clusters: only a last character takes a value (a separate token only when declared, an attached `=value` always attaches), and no
+  slash-breaks (`-I/foo/bar` splits into flags instead of `I: '/foo/bar'`)
+- Unknown flags cannot be excluded from the output
 
 #### yargs-parser
 
-- Missing: `opts.config`/`configObjects`, `opts.configuration`, `opts.count`, `opts.envPrefix`, `opts.narg`, camel-case expansion,
-  dot-notation nesting, and string input
-- Replacements where available: `opts.array` → [`multiple()`](#multiple), `opts.coerce`/`opts.normalize` → a custom
-  [`transformation()`](#transformation_kind-stage), `opts.number` → [`string()`](#string) + [`number()`](#number), `opts.default` →
-  [`fallback()`](#fallbackvalue)
+- Missing: `opts.config`/`configObjects`, `opts.configuration`, `opts.array` (kinda replacement:
+  [`multiple()`](#multiple)),`opts.coerce`/`opts.normalize`, `opts.count`, `opts.envPrefix`, `opts.narg`, camel-case expansion, dot-notation
+  nesting, and string input
 - Missing `parser.detailed()` (a custom [`UnknownHandler`](#parseconfig-args-unknown) is only a partial replacement)
 - Short clusters are always split per character (no `short-option-groups` toggle), only a last character takes a value (a separate token
-  only when declared [`string()`](#string) or [`boolean()`](#boolean); an attached `=value` always attaches), and no slash-breaks
-  (`-I/foo/bar`)
-- Added: [`guard()`](#guardonunknown) unknown-flag reporting, which `yargs-parser` does not have
+  only when declared, an attached `=value` always attaches), and no slash-breaks (`-I/foo/bar`)
+- Added unknown-flag reporting
 
 ## Benchmarks
 
@@ -501,7 +489,7 @@ type Out = a.InferOutput<typeof config>; // { when?: Date }
 
 ```
 Load Times:
-  argibot       5.137ms
+  argibot       4.877ms
   commander     17.870ms
   minimist      4.443ms
   mri           4.325ms
@@ -509,7 +497,7 @@ Load Times:
   yargs-parser  12.968ms
 
 Benchmark:
-  argibot       x    469,088 ops/sec ±0.02% (458,628 runs sampled)
+  argibot       x    489,150 ops/sec ±0.02% (481,009 runs sampled)
   commander     x    354,327 ops/sec ±0.03% (346,318 runs sampled)
   minimist      x    494,830 ops/sec ±0.02% (485,038 runs sampled)
   mri           x  2,158,602 ops/sec ±0.02% (2,098,704 runs sampled)

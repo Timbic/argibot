@@ -12,22 +12,22 @@ export type Transformation<K extends string = string, V = true> = WithKind<"tran
 /**
  * Creates a custom transformation stage for `pipe()`.
  *
- * Transformations run after parsing and before actions. Pass a
- * post-processor directly, or a descriptor with `pre` processors (run
- * before parsing, may rewrite the argument list), `post` processors, and
- * option fields such as `short`, `multiple`, and `default`.
+ * Transformations run after parsing and before actions: pass a descriptor or a post-processor directly
  *
- * @param kind - Unique name identifying this stage within a `pipe()` call.
- * @param stage - A post-processor, or a `{ pre?, post? }` descriptor.
+ * @param kind Unique name identifying this stage within a `pipe()` call.
+ * @param stage A post-processor, or a `{ pre?, post? }` descriptor.
  * @returns A transformation stage carrying the given kind.
  *
  * @example
  * ```ts
- * const array = () =>
- * 	transformation("array", (argv, name) => {
- * 		const value = argv[name];
- * 		if (typeof value === "string") argv[name] = value.split(",");
+ * function array() {
+ * 	return transformation("array", (argv, name) => {
+ * 	  const value = argv[name];
+ * 	  if (typeof value === "string") {
+ *		argv[name] = value.split(",");
+ * 	  }
  * 	});
+ * }
  * ```
  */
 export const transformation = makeStage as unknown as <K extends string, const D extends StageInput = StageInput>(

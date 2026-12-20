@@ -6,11 +6,10 @@ import { obj } from "./utils";
  *
  * This is the recommended way to handle unknown flags. Calls
  * `onUnknown` once for each parsed option that is not defined in the
- * schema, by its parsed name (for example `"--derp"`; unknown shorts are
- * reported in long form, like `"--z"` for `-z`, since preprocessing
- * rewrites them before tokenization).
- * Defined flags — including aliases and `--no-` negations — are not
- * reported. Parsing continues regardless of unknown flags.
+ * schema, by its parsed name (unknown shorts are reported in long form,
+ * like `"--z"` for `-z`, since preprocessing rewrites them before tokenization).
+ * Defined flags, aliases and `--no-` negations are not reported.
+ * Parsing continues regardless of unknown flags.
  *
  * Only reach for a custom `UnknownHandler` when you need full control
  * over token inspection.

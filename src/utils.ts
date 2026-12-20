@@ -20,7 +20,7 @@ export const mapFlag = (fn: (value: unknown) => unknown) => (argv: Argv, name: s
  * `--name=value` tokens are not visited.
  *
  * Intended for custom preprocessors, which otherwise have to scan tokens
- * manually; `string()` and `boolean()` are built on it.
+ * manually.
  */
 export const scanExactFlag = (
 	args: string[],

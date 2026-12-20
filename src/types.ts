@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-invalid-void-type */
 import type { parseArgs, ParseArgsOptionDescriptor, ParseArgsOptionsConfig } from "node:util";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,8 +23,8 @@ export type FlagType = Readonly<Pick<FlagOption, "type">> & WithKind<"flag", Fla
 /**
  * The common shape of every `pipe()` result: a `FlagOption` plus the
  * phantom inference fields `pipe()` stamps on its return type. `PipeSpec`
- * (in `infer.ts`) is the precise version of this shape. Obtain values
- * from `pipe()`; do not construct the phantom fields manually.
+ * (in `infer.ts`) is the precise version of this shape. Do not construct
+ * the phantom fields manually.
  */
 export type PipeResult = FlagOption & { readonly __value: unknown; readonly __required: boolean; readonly __shorts: string };
 
@@ -42,7 +41,7 @@ export type SchemaConfig = Record<string, PipeResult>;
  * `options` is ready-made for `node:util`'s `parseArgs`, and `flags`
  * retains the original specs (including their pre/post processors) for
  * `parse()` to apply. Underscore-prefixed fields are internal caching
- * details — do not construct or modify them manually.
+ * details. Do not construct or modify them manually.
  */
 export type Schema<out C extends SchemaConfig = SchemaConfig> = {
 	options: ParseArgsOptionsConfig;
@@ -52,6 +51,7 @@ export type Schema<out C extends SchemaConfig = SchemaConfig> = {
 	readonly _config?: C;
 };
 
+// eslint-disable-next-line @typescript-eslint/no-invalid-void-type
 export type PreProcessor = (args: string[], name: string, short?: string) => string[] | void;
 
 export type PostProcessor = (argv: Argv, name: string, short?: string) => void;
@@ -99,7 +99,7 @@ export type GuardToken = NonNullable<ReturnType<typeof parseArgs>["tokens"]>[num
  *
  * Receives every token (options, positionals, terminator) and the
  * resolved options configuration. Pass an instance to `parse()`'s
- * `unknown` argument; the recommended `guard()` builds the common
+ * `unknown` argument. The recommended `guard()` builds the common
  * unknown-flag reporting handler on top of this signature.
  */
 export type UnknownHandler = (tokens: readonly GuardToken[], options: ParseArgsOptionsConfig) => void;

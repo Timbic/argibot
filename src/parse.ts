@@ -39,22 +39,14 @@ const expandClusters = (args: string[], shorts?: ReadonlyMap<string, string>) =>
  * normalized to long form, but all other schema processing is skipped
  * and you receive raw `parseArgs` output, which is undefined behavior.
  *
- * @param config - A schema created with `schema()`. Optional. A partial
- *   config is accepted, but one that omits `flags` skips alias
- *   canonicalization and pre/post processing (short tokens are only
- *   normalized to long form) and yields undefined behavior.
- * @param args - The arguments to parse, without the `node`/script path —
- *   typically `process.argv.slice(2)`. Defaults to an empty list.
- * @param unknown - Optional handler called with the parsed tokens and
- *   resolved options after parsing, before post-processing. `guard()` is
- *   the recommended way to report unknown flags.
- * @typeParam T - The output shape. Defaults to a loose record; use
- *   `InferOutput<typeof config>` for fully typed results.
+ * @param config A schema created with `schema()`.
+ * @param args The arguments to parse, typically `process.argv.slice(2)`.
+ * @param unknown Optional handler, `guard()` is the recommended way to report unknown flags.
  * @returns The parsed values plus positional arguments under `_`.
  *
  * @example
  * ```ts
- * const argv = parse(config, process.argv.slice(2));
+ * const args = parse(schema, process.argv.slice(2));
  * ```
  */
 export const parse = <T = Default>(config: Partial<Schema> = {}, args: string[] = [], unknown?: UnknownHandler) => {
