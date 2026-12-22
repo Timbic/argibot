@@ -24,13 +24,11 @@ import type { FlagSpec, Schema, SchemaConfig } from "./types";
  * ```
  */
 export const schema = <C extends SchemaConfig>(config: C): Schema<C> => {
-	const flags: Record<string, FlagSpec> = {};
 	const options: ParseArgsOptionsConfig = {};
 	const shorts = new Map<string, string>();
 	const bound: [string, FlagSpec][] = [];
 	for (const name in config) {
-		const spec = config[name] as FlagSpec | undefined;
-		if (!spec) continue;
+		const spec = config[name] as FlagSpec;
 		const short = spec.short ?? (name.length === 1 ? name : undefined);
 		const copy: FlagSpec = { ...spec };
 		if (short) {
@@ -39,10 +37,9 @@ export const schema = <C extends SchemaConfig>(config: C): Schema<C> => {
 		}
 		if (spec.pre) copy.pre = spec.pre.slice();
 		if (spec.post) copy.post = spec.post.slice();
-		flags[name] = copy;
 		bound.push([name, copy]);
 		const { pre, post, ...option } = copy;
 		options[name] = option as ParseArgsOptionsConfig[string];
 	}
-	return { options, flags, _shorts: shorts, _bound: bound };
+	return { options, _shorts: shorts, _bound: bound };
 };

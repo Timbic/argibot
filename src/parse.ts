@@ -1,6 +1,5 @@
 import { parseArgs } from "node:util";
 import type { Argv, Default, GuardToken, Schema, UnknownHandler } from "./types";
-import { obj } from "./utils";
 
 type ParseResult = {
 	values: Record<string, unknown>;
@@ -50,7 +49,7 @@ const expandClusters = (args: string[], shorts?: ReadonlyMap<string, string>) =>
  */
 export const parse = <T = Default>(config?: Schema, args: string[] = [], unknown?: UnknownHandler) => {
 	const { options = {}, _shorts: shorts, _bound: bound } = config ?? {};
-	let input = expandClusters(args, bound ? (shorts ?? new Map()) : undefined);
+	let input = expandClusters(args, bound ? shorts : undefined);
 	if (bound) {
 		for (const [name, spec] of bound) if (spec.pre) for (const fn of spec.pre) input = fn(input, name, spec.short) ?? input;
 	}
@@ -61,13 +60,11 @@ export const parse = <T = Default>(config?: Schema, args: string[] = [], unknown
 		strict: false,
 		allowPositionals: true,
 		allowNegative: true,
-		tokens: unknown !== undefined,
+		tokens: !!unknown,
 	}) as unknown as ParseResult;
-	if (unknown) unknown(parsed.tokens ?? [], options);
+	if (unknown) unknown(parsed.tokens as GuardToken[], options);
 
-	const argv = parsed.values as unknown as Argv<T>;
-	argv._ = parsed.positionals;
-	obj.setPrototypeOf(argv, obj.prototype);
+	const argv = { ...parsed.values, _: parsed.positionals } as unknown as Argv<T>;
 
 	if (bound) for (const [name, spec] of bound) if (spec.post) for (const fn of spec.post) fn(argv, name, spec.short);
 	return argv;

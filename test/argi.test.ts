@@ -86,11 +86,11 @@ test("requires alias to be a single character", () => {
 test("schema exposes options and processors", () => {
 	const normalized = schema({ foo: pipe(string(), alias("f")) });
 
-	expect(Object.keys(normalized)).toEqual(["options", "flags", "_shorts", "_bound"]);
+	expect(Object.keys(normalized)).toEqual(["options", "_shorts", "_bound"]);
 	expect(normalized.options.foo).toEqual({ type: "string", short: "f" });
 	expect(normalized.options.foo).not.toHaveProperty("post");
-	expect(normalized.flags.foo.pre).toHaveLength(1);
-	expect(normalized.flags.foo.post).toHaveLength(1);
+	expect(normalized._bound[0]?.[1].pre).toHaveLength(1);
+	expect(normalized._bound[0]?.[1].post).toHaveLength(1);
 });
 
 test("binds per-flag pre processors with the flag name", () => {

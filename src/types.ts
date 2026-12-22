@@ -38,16 +38,15 @@ export type SchemaConfig = Record<string, PipeResult>;
 /**
  * A prepared schema for `parse()`, created by `schema()`.
  *
- * `options` is ready-made for `node:util`'s `parseArgs`, and `flags`
+ * `options` is ready-made for `node:util`'s `parseArgs`, and `_bound`
  * retains the original specs (including their pre/post processors) for
  * `parse()` to apply. Underscore-prefixed fields are internal caching
  * details. Do not construct or modify them manually.
  */
 export type Schema<out C extends SchemaConfig = SchemaConfig> = {
 	options: ParseArgsOptionsConfig;
-	flags: Record<string, FlagSpec>;
-	readonly _shorts?: ReadonlyMap<string, string>;
-	readonly _bound?: readonly (readonly [string, FlagSpec])[];
+	readonly _shorts: ReadonlyMap<string, string>;
+	readonly _bound: readonly (readonly [string, FlagSpec])[];
 	readonly _config?: C;
 };
 

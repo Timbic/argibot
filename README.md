@@ -76,7 +76,7 @@ order, it:
 
 Type: `Object` <br> Default: `{}`
 
-A schema created with [`schema()`](#schemaconfig); hand-made partial configs are not accepted. If schema is undefined, short tokens are
+A schema created with [`schema()`](#schemaconfig), hand-made partial configs are not accepted. If schema is undefined, short tokens are
 still normalized to long form (`-z=bar` behaves as `--z=bar`, clusters split per character), but no alias canonicalization, coercion, or
 pre/post processing applies.
 
