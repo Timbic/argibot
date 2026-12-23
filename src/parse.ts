@@ -36,9 +36,9 @@ const protectTokens = (args: string[], bound?: Schema["_bound"]) => {
  * Parses arguments against a schema and returns the typed values.
  *
  * The rest is returned under the `_` key. The input array
- * is not mutated. If schema is not provided, all other schema processing
- * is skipped and you receive raw `parseArgs` output, which is undefined
- * behavior.
+ * is not mutated. If schema is not provided, only single-char `-c=value`
+ * tokens are rewritten to `--c=value`. All other schema processing is
+ * skipped and the result is undefined behavior.
  *
  * @param config A schema created with `schema()`. Hand-made partial configs are not accepted.
  * @param args The arguments to parse, typically `process.argv.slice(2)`.

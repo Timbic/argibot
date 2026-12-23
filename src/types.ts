@@ -2,16 +2,9 @@ import type { parseArgs, ParseArgsOptionDescriptor, ParseArgsOptionsConfig } fro
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Default = Record<string, any>;
-/**
- * The result of `parse()`
- */
+
 export type Argv<T = Default> = T & { _: string[] };
 
-/**
- * An option definition as consumed by `node:util`'s `parseArgs`: its
- * `type` (`"string"` or `"boolean"`), optional single-character `short`,
- * `multiple` collection, and `default` value.
- */
 export type FlagOption = ParseArgsOptionDescriptor;
 
 /**
@@ -20,38 +13,27 @@ export type FlagOption = ParseArgsOptionDescriptor;
  */
 export type FlagType = Readonly<Pick<FlagOption, "type">> & WithKind<"flag", FlagOption["type"], unknown>;
 
-/**
- * The common shape of every `pipe()` result: a `FlagOption` plus the
- * phantom inference fields `pipe()` stamps on its return type. `PipeSpec`
- * (in `infer.ts`) is the precise version of this shape. Do not construct
- * the phantom fields manually.
- */
 export type PipeResult = FlagOption & { readonly __value: unknown; readonly __required: boolean; readonly __shorts: string };
 
-/**
- * A schema configuration: long flag names (without `--`) mapped to the
- * `pipe()` results that define them. Plain option objects are not
- * accepted — the phantom fields only exist on `PipeSpec`s from `pipe()`.
- */
 export type SchemaConfig = Record<string, PipeResult>;
 
-/**
- * A prepared schema for `parse()`, created by `schema()`.
- *
- * `options` is ready-made for `node:util`'s `parseArgs`, and `_bound`
- * retains the original specs (including their pre/post processors) for
- * `parse()` to apply. Underscore-prefixed fields are internal caching
- * details. Do not construct or modify them manually.
- */
 export type Schema<out C extends SchemaConfig = SchemaConfig> = {
 	options: ParseArgsOptionsConfig;
 	readonly _bound: readonly (readonly [string, FlagSpec])[];
 	readonly _config?: C;
 };
 
+/**
+ * Runs before parsing with the argument list, the flag's name, and its
+ * short (if any). May mutate the list in place or return a replacement.
+ */
 // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
 export type PreProcessor = (args: string[], name: string, short?: string) => string[] | void;
 
+/**
+ * Runs after parsing with the parsed values, the flag's name, and its
+ * short (if any). Mutates `argv` in place.
+ */
 export type PostProcessor = (argv: Argv, name: string, short?: string) => void;
 
 /**
@@ -95,7 +77,8 @@ export type GuardToken = NonNullable<ReturnType<typeof parseArgs>["tokens"]>[num
  * Handles the parsed tokens after parsing, for example to detect or
  * report unknown flags.
  *
- * Receives every token (options, positionals, terminator) and the
+ * Receives every token produced from the portion of the argument list
+ * before the `--` terminator (options and positionals), and the
  * resolved options configuration. Pass an instance to `parse()`'s
  * `unknown` argument. The recommended `guard()` builds the common
  * unknown-flag reporting handler on top of this signature.
@@ -105,7 +88,6 @@ export type UnknownHandler = (tokens: readonly GuardToken[], options: ParseArgsO
 declare const _KIND: unique symbol;
 export type WithKind<out Cls extends string, out K extends string, out V = true> = { readonly [_KIND]: readonly [Cls, K, V] };
 
-/** A factory-produced stage: its kind brand, intersected with the descriptor fields it was built from, if any. */
 export type BrandedStage<Cls extends string, K extends string, V, D> = WithKind<Cls, K, V> & (D extends StageDescriptor ? D : object);
 
 export type Has<S extends readonly unknown[], X> = [Extract<S[number], X>] extends [never] ? false : true;

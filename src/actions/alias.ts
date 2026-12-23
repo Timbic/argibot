@@ -13,7 +13,7 @@ type SingleChar<S extends string> = S extends `${infer _}${infer R}` ? (R extend
  * collisions lead to undefined behavior. Reusing the same short in
  * separate schemas is fine.
  *
- * @param short - Exactly one character (`parseArgs` limitations).
+ * @param short Exactly one character (`parseArgs` limitations).
  * @returns An action stage for use inside `pipe()`.
  */
 export const alias = <S extends string>(short: S & SingleChar<S>) =>

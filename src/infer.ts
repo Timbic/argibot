@@ -1,10 +1,5 @@
 import type { BaseTypeMap, FlagType, Has, HasMultiple, PipeResult, SchemaConfig, ValueOfKind, WithKind } from "./types";
 
-/**
- * The spec produced by `pipe()` for a single flag: the root type combined
- * with the effects of its stages on the output value, requiredness, and
- * alias shorts.
- */
 export type PipeSpec<R extends FlagType, S extends readonly unknown[]> = PipeResult & {
 	readonly type: R["type"];
 	readonly __value: HasMultiple<readonly [R, ...S]> extends true ? CoreFor<R, S>[] : CoreFor<R, S>;

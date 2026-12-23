@@ -49,7 +49,7 @@ type ValidStages<R extends FlagType, S extends readonly unknown[]> =
  *
  * Raw option objects are not accepted.
  *
- * Each stage kind may appear only once within its class. Violations are compile-time errors.
+ * Each stage kind may appear only once within its class. Violations are Typescript errors.
  *
  * @param root The flag type defining the underlying value type.
  * @param stages Transformation and action stages to apply, in order.

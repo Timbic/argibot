@@ -2,10 +2,10 @@ import type { ParseArgsOptionsConfig } from "node:util";
 import type { FlagSpec, Schema, SchemaConfig } from "./types";
 
 /**
- * Creates a schema from a config mapping flag names to `pipe()` specs.
+ * Creates a schema from a config, mapping flag names to `pipe()` specs.
  *
  * Every value must be a `pipe()` result, plain option objects are
- * rejected at compile time (and remain undefined behavior from plain JavaScript).
+ * rejected by Typescript (and remain undefined behavior from plain JavaScript).
  *
  * Single-character flag names automatically act as their own short
  * (`--x` accepts `-x`). Short flags can be combined into a group (`-abc`)

@@ -3,7 +3,7 @@ import { flagType, type FlagTypeOf } from "./utils";
 /**
  * Defines a string-valued flag.
  *
- * Accepts `--flag <string>` or `--flag=<string>`.
+ * Accepts `--flag <value>` or `--flag=<value>`.
  *
  * Doesn't accept a following argument starting with `-` as the value: `--flag -42`
  * leaves the flag empty (`{ flag: "" }`) and parses `-42` as

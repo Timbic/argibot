@@ -6,7 +6,7 @@ const coerceBoolean = (value: unknown) => (typeof value === "boolean" ? value : 
 /**
  * Defines a boolean flag.
  *
- * Accepts `--flag`, `--flag=<anything>`, and `--flag <anything>`
+ * Accepts `--flag`, `--flag=<value>`, and `--flag <value>`
  *
  * The token following the flag is always consumed as its value (unless it starts with `-`).
  * Coerced to `false` only when it is `false` case-insensitively, and `true` otherwise.

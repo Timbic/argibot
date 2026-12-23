@@ -12,7 +12,7 @@ import type { UnknownHandler } from "./types";
  * Only reach for a custom `UnknownHandler` when you need full control
  * over token inspection.
  *
- * @param onUnknown - Called with each unknown flag by its parsed name.
+ * @param onUnknown Called with each unknown flag by its parsed name.
  * @returns A handler for `parse()`'s `unknown` argument.
  *
  * @example

@@ -12,9 +12,10 @@ export type Transformation<K extends string = string, V = true> = WithKind<"tran
 /**
  * Creates a custom transformation stage for `pipe()`.
  *
- * Transformations run after parsing and before actions: pass a descriptor or a post-processor directly
+ * Transformations run after parsing and before actions:
+ * pass a descriptor or a post-processor directly
  *
- * @param kind Unique name identifying this stage within a `pipe()` call.
+ * @param _kind Unique name identifying this stage within a `pipe()` call.
  * @param stage A post-processor, or a `{ pre?, post? }` descriptor.
  * @returns A transformation stage carrying the given kind.
  *

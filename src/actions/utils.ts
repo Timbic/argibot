@@ -12,9 +12,10 @@ export type Action<K extends string = string, V = true> = WithKind<"action", K, 
 /**
  * Creates a custom action stage for `pipe()`.
  *
- * Actions run after parsing and after all transformations: pass a descriptor or a post-processor directly
+ * Actions run after parsing and after all transformations:
+ * pass a descriptor or a post-processor directly
  *
- * @param kind Unique name identifying this stage within a `pipe()` call.
+ * @param _kind Unique name identifying this stage within a `pipe()` call.
  * @param stage A post-processor, or a `{ pre?, post? }` descriptor.
  * @returns An action stage carrying the given kind.
  *
