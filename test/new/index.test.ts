@@ -174,9 +174,9 @@ test("empty strings", () => {
 		t: a.pipe(a.string()),
 	});
 	const letters = a.parse(schema3, ["-art"]);
-	expect(letters.r).toBe(true);
-	expect(letters.a).toBe("");
-	expect(letters.t).toBe("");
+	expect(letters.r).toBeUndefined();
+	expect(letters.a).toBe("rt");
+	expect(letters.t).toBeUndefined();
 });
 
 test("string and alias", () => {

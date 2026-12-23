@@ -21,6 +21,6 @@ export const alias = <S extends string>(short: S & SingleChar<S>) =>
 		short,
 		post: (argv, name, flagShort) => {
 			const value = argv[name];
-			if (value !== undefined) argv[flagShort ?? short] = value;
+			if (value !== undefined) argv[flagShort!] = value;
 		},
 	}) as unknown as Action<"alias", S>;

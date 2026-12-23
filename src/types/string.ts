@@ -1,10 +1,4 @@
-import { scanExactFlag } from "~/utils";
 import { flagType, type FlagTypeOf } from "./utils";
-
-const protectString = (args: string[], name: string, short?: string) =>
-	scanExactFlag(args, name, short, (input, index, next) => {
-		if (next === undefined || (typeof next === "string" && next.startsWith("-"))) input[index] = `--${name}=`;
-	});
 
 /**
  * Defines a string-valued flag.
@@ -18,4 +12,4 @@ const protectString = (args: string[], name: string, short?: string) =>
  *
  * @returns A flag type for use as the root of `pipe()`.
  */
-export const string = (): FlagTypeOf<"string"> => flagType("string", { pre: [protectString] });
+export const string = (): FlagTypeOf<"string"> => flagType("string");

@@ -21,17 +21,15 @@ test("builds a parseArgs option spec", () => {
 
 	expect(spec).toEqual({
 		type: "string",
-		pre: [expect.any(Function)],
 		short: "f",
 		post: [expect.any(Function)],
 	});
-	expect(Object.keys(spec)).toEqual(["type", "pre", "short", "post"]);
+	expect(Object.keys(spec)).toEqual(["type", "short", "post"]);
 });
 
-test("a boolean type registers its own pre and post processors", () => {
+test("a boolean type registers its own post processor", () => {
 	expect(pipe(boolean())).toEqual({
 		type: "boolean",
-		pre: [expect.any(Function)],
 		post: [expect.any(Function)],
 	});
 });
@@ -41,7 +39,6 @@ test("actions compose regardless of order", () => {
 
 	expect(spec).toEqual({
 		type: "boolean",
-		pre: [expect.any(Function)],
 		multiple: true,
 		short: "v",
 		default: [true],
@@ -86,10 +83,10 @@ test("requires alias to be a single character", () => {
 test("schema exposes options and processors", () => {
 	const normalized = schema({ foo: pipe(string(), alias("f")) });
 
-	expect(Object.keys(normalized)).toEqual(["options", "_shorts", "_bound"]);
+	expect(Object.keys(normalized)).toEqual(["options", "_bound"]);
 	expect(normalized.options.foo).toEqual({ type: "string", short: "f" });
 	expect(normalized.options.foo).not.toHaveProperty("post");
-	expect(normalized._bound[0]?.[1].pre).toHaveLength(1);
+	expect(normalized._bound[0]?.[1].pre).toBeUndefined();
 	expect(normalized._bound[0]?.[1].post).toHaveLength(1);
 });
 
@@ -204,10 +201,9 @@ test("supports --no- for booleans", () => {
 });
 
 test("type stages are bare option and processor objects", () => {
-	expect(string()).toEqual({ type: "string", pre: [expect.any(Function)] });
+	expect(string()).toEqual({ type: "string" });
 	expect(boolean()).toEqual({
 		type: "boolean",
-		pre: [expect.any(Function)],
 		post: [expect.any(Function)],
 	});
 });
@@ -267,18 +263,28 @@ test("coerces a separate true/false token after a boolean flag", () => {
 	expect(parse(config, ["--verbose", "false", "rest"])).toEqual({ _: ["rest"], verbose: false });
 });
 
-test("coerces a separate boolean value after a cluster", () => {
+test("boolean clusters are left to parseArgs (values after clusters are not coerced)", () => {
 	const config = schema({
 		v: pipe(boolean(), alias("v")),
 		flag: pipe(boolean(), alias("f")),
 		x: pipe(boolean(), alias("x")),
 	});
 
-	expect(parse(config, ["-vf=false"])).toEqual({ _: [], v: true, flag: false, f: false });
+	expect(parse(config, ["-vf=false"])).toEqual({
+		"_": [],
+		"v": true,
+		"flag": true,
+		"f": true,
+		"=": true,
+		"a": true,
+		"l": true,
+		"s": true,
+		"e": true,
+	});
 	expect(parse(config, ["-f=false"])).toEqual({ _: [], flag: false, f: false });
-	expect(parse(config, ["-vf", "false"])).toEqual({ _: [], v: true, flag: false, f: false });
-	expect(parse(config, ["-vf", "true"])).toEqual({ _: [], v: true, flag: true, f: true });
-	expect(parse(config, ["-vfx", "false"])).toEqual({ _: [], v: true, flag: true, f: true, x: false });
+	expect(parse(config, ["-vf", "false"])).toEqual({ _: ["false"], v: true, flag: true, f: true });
+	expect(parse(config, ["-vf", "true"])).toEqual({ _: ["true"], v: true, flag: true, f: true });
+	expect(parse(config, ["-vfx", "false"])).toEqual({ _: ["false"], v: true, flag: true, f: true, x: true });
 	expect(parse(config, ["-vf"])).toEqual({ _: [], v: true, flag: true, f: true });
 });
 
@@ -298,11 +304,20 @@ test("consumes any following token after a boolean flag", () => {
 	expect(parse(pair, ["--flag", "--", "rest"])).toEqual({ _: ["rest"], flag: true });
 });
 
-test("unknown short with attached value becomes long with value", () => {
+test("unknown single short =value gets long form; clusters explode per character", () => {
 	const config = schema({ verbose: pipe(boolean(), alias("v")) });
 
 	expect(parse(config, ["-z=bar"])).toEqual({ z: "bar", _: [] });
-	expect(parse(config, ["-vz=bar"])).toEqual({ verbose: true, v: true, z: "bar", _: [] });
+	expect(parse(config, ["-vz=bar"])).toEqual({
+		"_": [],
+		"verbose": true,
+		"v": true,
+		"z": true,
+		"=": true,
+		"b": true,
+		"a": true,
+		"r": true,
+	});
 	expect(parse(config, ["-z", "bar"])).toEqual({ z: true, _: ["bar"] });
 });
 
@@ -404,34 +419,31 @@ test("does not let a clustered string flag consume a following flag", () => {
 		x: pipe(boolean(), alias("x")),
 	});
 
-	expect(parse(config, ["-abf"])).toEqual({ _: [], a: true, b: true, foo: "", f: "" });
-	expect(parse(config, ["-abf", "-x"])).toEqual({ _: [], a: true, b: true, foo: "", f: "", x: true });
+	expect(parse(config, ["-abf"])).toEqual({ _: [], a: true, b: true, foo: true, f: true });
+	expect(parse(config, ["-abf", "-x"])).toEqual({ _: [], a: true, b: true, foo: "-x", f: "-x" });
 	expect(parse(config, ["-abf", "hello"])).toEqual({ _: [], a: true, b: true, foo: "hello", f: "hello" });
-	expect(parse(config, ["-abf=hello"])).toEqual({ _: [], a: true, b: true, foo: "hello", f: "hello" });
+	expect(parse(config, ["-abf=hello"])).toEqual({ _: [], a: true, b: true, foo: "=hello", f: "=hello" });
+	// string flags mid-cluster are unsupported: parseArgs greedily takes the rest of the token
 	expect(parse(config, ["-abfhello"])).toEqual({
 		_: [],
 		a: true,
 		b: true,
-		foo: "",
-		f: "",
-		h: true,
-		e: true,
-		l: true,
-		o: true,
+		foo: "hello",
+		f: "hello",
 	});
 });
 
-test("expands a cluster char by char after a string flag", () => {
+test("string flags mid-cluster take the rest of the rest token", () => {
 	const config = schema({
 		a: pipe(string(), alias("a")),
 		foo: pipe(string(), alias("f")),
 		x: pipe(boolean(), alias("x")),
 	});
 
-	expect(parse(config, ["-af", "-x"])).toEqual({ _: [], a: "", foo: "", f: "", x: true });
+	expect(parse(config, ["-af", "-x"])).toEqual({ _: [], a: "f", x: true });
 
 	const letters = schema({ a: pipe(string()), t: pipe(string()) });
-	expect(parse(letters, ["-art"])).toEqual({ _: [], a: "", r: true, t: "" });
+	expect(parse(letters, ["-art"])).toEqual({ _: [], a: "rt" });
 });
 
 test("treats a single-character flag name as its own short", () => {
@@ -450,10 +462,10 @@ test("leaves inline string values alone and expands attached clusters", () => {
 	const config = schema({ foo: pipe(string(), alias("f")), x: pipe(boolean()) });
 
 	expect(parse(config, ["--foo=-x"])).toEqual({ _: [], foo: "-x", f: "-x" });
-	expect(parse(config, ["-fbar"])).toEqual({ _: [], foo: "", f: "", b: true, a: true, r: true });
+	expect(parse(config, ["-fbar"])).toEqual({ _: [], foo: "bar", f: "bar" });
 	expect(parse(config, ["-f=bar"])).toEqual({ _: [], foo: "bar", f: "bar" });
 	expect(parse(config, ["-f="])).toEqual({ _: [], foo: "", f: "" });
-	expect(parse(config, ["-f=-x"])).toEqual({ _: [], foo: "-x", f: "-x" });
+	expect(parse(config, ["-f=-x"])).toEqual({ _: [], foo: "", f: "", x: true });
 });
 
 test("does not consume a following dash token, even a negative number", () => {

@@ -65,5 +65,5 @@ test("accepts a custom token handler without guard()", () => {
 	a.parse(schema, ["--herp", "hello", "-d"], (tokens, options) => {
 		for (const token of tokens) if (token.kind === "option" && !(token.name in options)) inline.push(token.rawName);
 	});
-	expect(inline).toEqual(["--d"]);
+	expect(inline).toEqual(["-d"]);
 });

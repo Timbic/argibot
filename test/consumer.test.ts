@@ -7,7 +7,6 @@ import {
 	multiple,
 	parse,
 	pipe,
-	scanExactFlag,
 	schema,
 	string,
 	transformation,
@@ -146,13 +145,15 @@ test("short descriptor without alias does not claim a short output key", () => {
 	expect(argv).toEqual({ _: [], x: "v" });
 });
 
-test("custom preprocessor can scan tokens via scanExactFlag", () => {
+test("custom preprocessor can scan tokens manually", () => {
 	const upper = () =>
 		action("upper", {
-			pre: (args, name, short) =>
-				scanExactFlag(args, name, short, (input, index, next) => {
-					if (typeof next === "string" && !next.startsWith("-")) input[index + 1] = next.toUpperCase();
-				}),
+			pre: (args, name) => {
+				for (let i = args.indexOf(`--${name}`); i >= 0; i = args.indexOf(`--${name}`, i + 1)) {
+					const next = args[i + 1];
+					if (typeof next === "string" && !next.startsWith("-")) args[i + 1] = next.toUpperCase();
+				}
+			},
 		});
 	const list = () =>
 		transformation("list", (argv, name) => {

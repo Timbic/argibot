@@ -7,35 +7,38 @@ type ParseResult = {
 	tokens?: readonly GuardToken[];
 };
 
-const expandClusters = (args: string[], shorts?: ReadonlyMap<string, string>) => {
-	const out: string[] = [];
+const protectTokens = (args: string[], bound?: Schema["_bound"]) => {
 	for (let i = 0; i < args.length; i++) {
 		const token = args[i];
-		if (token === "--") {
-			out.push(...args.slice(i));
-			break;
+		if (token[0] !== "-") continue;
+		const long = token[1] === "-";
+		if (long ? token.includes("=") : token[2] !== "=" && token.length !== 2) continue;
+		const key = long ? token.slice(2) : token[1];
+		const entry = bound?.find(([name, spec]) => (long ? name === key : spec.short === key));
+		if (!entry) {
+			if (!long && token[2] === "=") args[i] = `-${token}`;
+			continue;
 		}
-		if (token[0] === "-" && token[1] === "-") {
-			const canonical = shorts && (token.length === 3 || token[3] === "=") ? shorts.get(token[2]) : undefined;
-			out.push(canonical === undefined ? token : `--${canonical}${token.slice(3)}`);
-		} else if (!token[1] || token[0] !== "-" || token[1] === "=") out.push(token);
-		else {
-			const eq = token.indexOf("=");
-			const end = eq < 0 ? token.length : eq;
-			for (let p = 1; p < end; p++)
-				out.push(`--${shorts?.get(token[p]) ?? token[p]}${p === end - 1 && eq >= 0 ? token.slice(eq) : ""}`);
+		if (!long && token[2] === "=") args.splice(i, 1, token.slice(0, 2), token.slice(3));
+		const [name, spec] = entry;
+		const next = args[i + 1];
+		const str = typeof next === "string";
+		if (spec.type === "string" && (next === undefined || (str && next.startsWith("-")))) args[i] = `--${name}=`;
+		else if (spec.type === "boolean" && str && !next.startsWith("-")) {
+			args[i] = `--${name}=${next}`;
+			args.splice(i + 1, 1);
 		}
 	}
-	return out;
+	return args;
 };
 
 /**
  * Parses arguments against a schema and returns the typed values.
  *
  * The rest is returned under the `_` key. The input array
- * is not mutated. If schema is not provided, short tokens are still
- * normalized to long form, but all other schema processing is skipped
- * and you receive raw `parseArgs` output, which is undefined behavior.
+ * is not mutated. If schema is not provided, all other schema processing
+ * is skipped and you receive raw `parseArgs` output, which is undefined
+ * behavior.
  *
  * @param config A schema created with `schema()`. Hand-made partial configs are not accepted.
  * @param args The arguments to parse, typically `process.argv.slice(2)`.
@@ -48,10 +51,11 @@ const expandClusters = (args: string[], shorts?: ReadonlyMap<string, string>) =>
  * ```
  */
 export const parse = <T = Default>(config?: Schema, args: string[] = [], unknown?: UnknownHandler) => {
-	const { options = {}, _shorts: shorts, _bound: bound } = config ?? {};
-	let input = expandClusters(args, bound ? shorts : undefined);
-	if (bound) {
-		for (const [name, spec] of bound) if (spec.pre) for (const fn of spec.pre) input = fn(input, name, spec.short) ?? input;
+	const { options = {}, _bound } = config ?? {};
+	const end = args.indexOf("--");
+	let input = protectTokens(args.slice(0, end < 0 ? undefined : end), _bound);
+	if (_bound) {
+		for (const [name, spec] of _bound) if (spec.pre) for (const fn of spec.pre) input = fn(input, name, spec.short) ?? input;
 	}
 
 	const parsed = parseArgs({
@@ -64,8 +68,11 @@ export const parse = <T = Default>(config?: Schema, args: string[] = [], unknown
 	}) as unknown as ParseResult;
 	if (unknown) unknown(parsed.tokens as GuardToken[], options);
 
-	const argv = { ...parsed.values, _: parsed.positionals } as unknown as Argv<T>;
+	const argv = parsed.values as unknown as Argv<T>;
+	argv._ = parsed.positionals;
+	Object.setPrototypeOf(argv, Object.prototype);
+	if (end >= 0) argv._.push(...args.slice(end + 1));
 
-	if (bound) for (const [name, spec] of bound) if (spec.post) for (const fn of spec.post) fn(argv, name, spec.short);
+	if (_bound) for (const [name, spec] of _bound) if (spec.post) for (const fn of spec.post) fn(argv, name, spec.short);
 	return argv;
 };

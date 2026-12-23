@@ -8,9 +8,11 @@ import type { FlagSpec, Schema, SchemaConfig } from "./types";
  * rejected at compile time (and remain undefined behavior from plain JavaScript).
  *
  * Single-character flag names automatically act as their own short
- * (`--x` accepts `-x`), and short flags can be combined into a group (`-abc`),
- * treated per POSIX convention. Each short should be used by only one flag per
- * schema (see `alias()`).
+ * (`--x` accepts `-x`). Short flags can be combined into a group (`-abc`)
+ * for boolean/unknown flags, split per character by `parseArgs`. Clusters
+ * containing string flags are not supported (they follow `parseArgs`
+ * cluster rules). Each short should be used by only one flag per schema
+ * (see `alias()`).
  *
  * The schema captures the specs as they are at call time. Later mutations
  * to the config objects have no effect.
@@ -25,21 +27,17 @@ import type { FlagSpec, Schema, SchemaConfig } from "./types";
  */
 export const schema = <C extends SchemaConfig>(config: C): Schema<C> => {
 	const options: ParseArgsOptionsConfig = {};
-	const shorts = new Map<string, string>();
-	const bound: [string, FlagSpec][] = [];
+	const _bound: [string, FlagSpec][] = [];
 	for (const name in config) {
 		const spec = config[name] as FlagSpec;
 		const short = spec.short ?? (name.length === 1 ? name : undefined);
 		const copy: FlagSpec = { ...spec };
-		if (short) {
-			copy.short = short;
-			if (!shorts.has(short)) shorts.set(short, name);
-		}
+		if (short) copy.short = short;
 		if (spec.pre) copy.pre = spec.pre.slice();
 		if (spec.post) copy.post = spec.post.slice();
-		bound.push([name, copy]);
+		_bound.push([name, copy]);
 		const { pre, post, ...option } = copy;
 		options[name] = option as ParseArgsOptionsConfig[string];
 	}
-	return { options, _shorts: shorts, _bound: bound };
+	return { options, _bound };
 };

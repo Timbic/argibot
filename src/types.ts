@@ -45,7 +45,6 @@ export type SchemaConfig = Record<string, PipeResult>;
  */
 export type Schema<out C extends SchemaConfig = SchemaConfig> = {
 	options: ParseArgsOptionsConfig;
-	readonly _shorts: ReadonlyMap<string, string>;
 	readonly _bound: readonly (readonly [string, FlagSpec])[];
 	readonly _config?: C;
 };

@@ -1,15 +1,7 @@
-import { mapFlag, scanExactFlag } from "~/utils";
+import { mapFlag } from "~/utils";
 import { flagType, type FlagTypeOf } from "./utils";
 
 const coerceBoolean = (value: unknown) => (typeof value === "boolean" ? value : String(value).toLowerCase() !== "false");
-
-const protectBoolean = (args: string[], name: string, short?: string) =>
-	scanExactFlag(args, name, short, (input, index, next) => {
-		if (typeof next === "string" && !next.startsWith("-")) {
-			input[index] = `--${name}=${next}`;
-			input.splice(index + 1, 1);
-		}
-	});
 
 /**
  * Defines a boolean flag.
@@ -22,4 +14,4 @@ const protectBoolean = (args: string[], name: string, short?: string) =>
  *
  * @returns A flag type for use as the root of `pipe()`.
  */
-export const boolean = (): FlagTypeOf<"boolean"> => flagType("boolean", { pre: [protectBoolean], post: [mapFlag(coerceBoolean)] });
+export const boolean = (): FlagTypeOf<"boolean"> => flagType("boolean", { post: [mapFlag(coerceBoolean)] });
