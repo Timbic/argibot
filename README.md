@@ -53,7 +53,7 @@ Returns a schema object to be used inside [`parse()`](#parseconfig-args-unknown)
 Type: `Object`
 
 Flag definitions keyed by long flag name (without `--`). Every value must be a [`pipe()`](#piperoot-stages) spec. Plain option objects are
-rejected at compile time.
+rejected by Typescript.
 
 ### parse(config, args, unknown)
 
@@ -62,13 +62,14 @@ Return: `Object`
 Parses `args` against the schema and returns the parsed values, with positional arguments under `_`. The input array is not mutated. In
 order, it:
 
-1. Normalizes short tokens to long form: clusters are split per character, known shorts are rewritten to their canonical long name, unknown
-   shorts become `--c` (an attached `=value` stays on the last character), and nothing after `--` is touched.
+1. Captures everything after the first `--` terminator verbatim (appended to `_` in step 5). It then protects declared flag tokens in one
+   pass: single-char `-c=value` tokens are split at `=` for a declared short (rewritten to `--c=value` for unknown ones), a declared
+   `string` flag with no following value gets `--name=`, and a declared `boolean` flag's following non-dash token is attached as
+   `--name=value`. Clusters are passed to `parseArgs` as-is.
 2. Runs each flag's `pre` processors in schema order. Each receives the argument list being built, the flag name, and its short (if any),
    and may mutate the list or return a replacement.
-3. Tokenizes with `node:util`'s `parseArgs` using the schema's options. Unknown flags are kept in the output rather than throwing, and
-   `default`/`multiple` from the options apply here.
-4. If an `unknown` handler was passed, calls it with the parsed tokens and the resolved options — before post-processing.
+3. Tokenizes with `node:util`'s `parseArgs` using the schema's options. Unknown flags are kept in the output.
+4. If an `unknown` handler was passed, calls it with the parsed tokens and the resolved options, before post-processing.
 5. Adds the positionals under `_` and runs each flag's `post` processors in schema order (transformations, then actions, as built by
    [`pipe()`](#piperoot-stages)).
 
@@ -76,9 +77,8 @@ order, it:
 
 Type: `Object` <br> Default: `{}`
 
-A schema created with [`schema()`](#schemaconfig), hand-made partial configs are not accepted. If schema is undefined, short tokens are
-still normalized to long form (`-z=bar` behaves as `--z=bar`, clusters split per character), but no alias canonicalization, coercion, or
-pre/post processing applies.
+A schema created with [`schema()`](#schemaconfig), hand-made partial configs are not accepted. If schema is undefined, tokens go straight to
+`parseArgs` with no options, that means no alias canonicalization, coercion, or pre/post processing applies.
 
 #### args
 
@@ -96,25 +96,19 @@ the recommended way to report unknown flags.
 
 ### pipe(root, ...stages)
 
-Return: `Object`
-
 Combines a flag type with stages into a single flag spec for [`schema()`](#schemaconfig).
 
 #### root
-
-Type: `Object`
 
 The flag type defining the underlying value type: [`string()`](#string), [`boolean()`](#boolean), or a custom
 [`flagType()`](#flagtypetype-stage).
 
 #### ...stages
 
-Type: `Array<Object>`
-
 Transformation and action stages to apply in order. Each produced by a factory
 ([`transformation()`](#transformation_kind-stage)/[`action()`](#action_kind-stage) or a built-in like [`alias()`](#aliasshort)). Raw option
 objects are not accepted here, wrap descriptors in a factory instead. Each stage kind may appear only once within its class. Violations are
-compile-time errors.
+Typescript errors.
 
 ### guard(onUnknown)
 
@@ -127,49 +121,6 @@ Creates an unknown-flag handler for [`parse()`](#parseconfig-args-unknown).
 Type: `Function`
 
 Called once for each parsed option that is not defined in the schema, by its parsed name (unknown shorts in long form, like `--z` for `-z`).
-
-### scanExactFlag(args, name, short, rewrite)
-
-Helper for writing custom preprocessors, so you don't have to scan tokens by hand. Calls `rewrite` for every exact `--name` (or `-short`)
-token in `args`, stopping at the `--` terminator; attached `--name=value` tokens are not visited.
-
-#### args
-
-Type: `Array`
-
-The argument list a preprocessor receives.
-
-#### name
-
-Type: `String`
-
-The long flag name to look for (without `--`).
-
-#### short
-
-Type: `String`
-
-The flag's single-character short alternative, if any (the `short` argument preprocessors receive).
-
-#### rewrite
-
-Type: `Function`
-
-Called with `(args, index, next)` for each matching token: the argument list, the token's index, and the following token. May mutate the
-list in place, for example to replace the following token:
-
-```ts
-function upper() {
-  return a.action("upper", {
-    pre: (args, name, short) =>
-      a.scanExactFlag(args, name, short, (input, index, next) => {
-        if (typeof next === "string" && !next.startsWith("-")) {
-          input[index + 1] = next.toUpperCase();
-        }
-      }),
-  });
-}
-```
 
 ### flagType(type, stage)
 
@@ -187,8 +138,7 @@ The underlying `parseArgs` type, `"string"` or `"boolean"`.
 
 Type: `Function | Object`
 
-Optional processing and option descriptor. Pass a post-processor directly, or a descriptor with `pre` processors (run before parsing, may
-rewrite the argument list), `post` processors (run after parsing), and option fields such as `short`, `multiple`, and `default`.
+Optional processing and option descriptor: pass a descriptor, or a post-processor directly.
 
 ### transformation(_kind, stage)
 
@@ -207,8 +157,7 @@ single `pipe()` call. Using the same kind name for an action is not a duplicate.
 
 Type: `Function | Object`
 
-Optional processing and option descriptor. Pass a post-processor directly, or a descriptor with `pre` processors (run before parsing, may
-rewrite the argument list), `post` processors (run after parsing), and option fields such as `short`, `multiple`, and `default`.
+Optional processing and option descriptor: pass a descriptor, or a post-processor directly.
 
 ### action(_kind, stage)
 
@@ -227,24 +176,19 @@ Unique name identifying this stage within a [`pipe()`](#piperoot-stages) call. E
 
 Type: `Function | Object`
 
-Optional processing and option descriptor. Pass a post-processor directly, or a descriptor with `pre` processors (run before parsing, may
-rewrite the argument list), `post` processors (run after parsing), and option fields such as `short`, `multiple`, and `default`.
+Optional processing and option descriptor: pass a descriptor, or a post-processor directly.
 
 **-------TYPES-------**
 
 ### boolean()
 
-Return: `Object`
-
-Defines a boolean flag for use as the root of [`pipe()`](#piperoot-stages). Accepts `--flag`, `--flag=<anything>`, and `--flag <anything>`:
-the token following the flag is always consumed as its value unless it starts with `-`, coerced to `false` only when it is `false`
+Defines a boolean flag for use as the root of [`pipe()`](#piperoot-stages). Accepts `--flag`, `--flag=<value>`, and `--flag <value>`: the
+token following the flag is always consumed as its value unless it starts with `-`, coerced to `false` only when it is `false`
 case-insensitively and to `true` otherwise. Also accepts the negated `--no-flag` form.
 
 ### string()
 
-Return: `Object`
-
-Defines a string-valued flag for use as the root of [`pipe()`](#piperoot-stages). Accepts `--flag <string>` or `--flag=<string>`.
+Defines a string-valued flag for use as the root of [`pipe()`](#piperoot-stages). Accepts `--flag <value>` or `--flag=<value>`.
 
 Doesn't accept a following argument starting with `-` as the value: `--flag -42` leaves the flag empty (`{ flag: "" }`) and parses `-42` as
 its own flags. Instead use `--flag=-42` to get `{ flag: "-42" }`.
@@ -253,8 +197,6 @@ its own flags. Instead use `--flag=-42` to get `{ flag: "-42" }`.
 
 ### number()
 
-Return: `Object`
-
 Converts numeric string values to numbers, for use inside [`pipe()`](#piperoot-stages). Non-numeric values are left unchanged, so the
 inferred output type is `string | number`. Combined with [`multiple()`](#multiple), every collected value is converted.
 
@@ -262,13 +204,9 @@ inferred output type is `string | number`. Combined with [`multiple()`](#multipl
 
 ### multiple()
 
-Return: `Object`
-
 Allows a flag to be repeated, collecting all values into an array, for use inside [`pipe()`](#piperoot-stages).
 
 ### fallback(value)
-
-Return: `Object`
 
 Supplies a default value used when the flag is absent, for use inside [`pipe()`](#piperoot-stages). A flag with a fallback is always present
 in the inferred output.
@@ -281,14 +219,11 @@ The default value. It must match the flag's type (an array when combined with [`
 
 ### alias(short)
 
-Return: `Object`
-
 Adds a single-character short alternative for a flag, for use inside [`pipe()`](#piperoot-stages). The parsed value is available under both
 the flag name and the short key in the output.
 
 Use each short only once per schema, and avoid shorts that collide with single-character flag names (`--x` gets `-x` by default). Such
-collisions lead to undefined behavior: which flag receives `-x` input and which value the shared key holds depends on the actions and
-transformations involved. Reusing the same short in separate schemas is fine.
+collisions lead to undefined behavior. Reusing the same short in separate schemas is fine.
 
 #### short
 
@@ -358,20 +293,20 @@ a.parse(config, ["-f", "abc"]);
 ### A custom unknown handler instead of `guard()`
 
 [`guard()`](#guardonunknown) only reports each unknown flag by its parsed name. Passing your own `UnknownHandler` to
-[`parse()`](#parseconfig-args-unknown) instead gives you every parsed token, options (with their name, raw form, and value), positionals,
-the `--` terminator and the resolved options, so you can react however you like (e.g: fail fast):
+[`parse()`](#parseconfig-args-unknown) instead gives you every token parsed from before any `--` terminator (options, with their name, raw
+form, and value, plus positionals) and the resolved options, so you can react however you like:
 
 ```ts
 import * as a from "argibot";
 
 // a custom handler
-function onUnknown(tokens, options): a.UnknownHandler {
+const onUnknown: a.UnknownHandler = (tokens, options) => {
   for (const token of tokens) {
     if (token.kind === "option" && !(token.name in options)) {
       throw new Error(`Unknown flag: ${token.rawName}`);
     }
   }
-}
+};
 
 const config = a.schema({
   foo: a.pipe(a.string(), a.alias("f")),
@@ -451,13 +386,15 @@ type Out = a.InferOutput<typeof config>; // { when?: Date }
 
 - **Only `string` and `boolean` flag types**, as imposed by `parseArgs`.
 - **`--no-` negation only works for [`boolean()`](#boolean) flags.**
-- **The `pipe()` rules are compile-time only.** Bypassing them from plain JavaScript leads to undefined behavior.
-- **Values in `schema()` must be [`pipe()`](#piperoot-stages) specs.** Plain `{ type, short?, … }` objects are rejected at compile time (and
+- **The `pipe()` rules are Typescript only.** Bypassing them from plain JavaScript leads to undefined behavior.
+- **Values in `schema()` must be [`pipe()`](#piperoot-stages) specs.** Plain `{ type, short?, … }` objects are rejected by Typescript (and
   remain undefined behavior from plain JavaScript).
 - **Short aliases are a single character** (`parseArgs` limitation). Colliding with a single-character flag name (which automatically acts
   as its own short) leads to undefined behavior.
-- **No attached short values without `=`:** `-fbar` is parsed as a cluster of single-character flags, not as `-f` with value `"bar"`. Use
-  `-f=bar` ( or `-f bar` if flag is defined inside a schema) instead.
+- **Short clusters are handled by `parseArgs` natively:** boolean/unknown clusters split per character, but string flags in clusters follow
+  `parseArgs` rules (greedy rest-of-token: `-fbar` yields `foo: "bar"`), and boolean values after a cluster are not coerced (`-vf false`
+  leaves `false` positional). A single short `-f=bar` is split at `=` and works, except dash-prefixed values (`-f=-x` loses `-x` to flag
+  parsing). Use long forms (`--foo=bar`, `--foo bar`, `--flag=false`) for values.
 
 ### May change in future:
 
@@ -470,19 +407,19 @@ type Out = a.InferOutput<typeof config>; // { when?: Date }
 
 #### mri
 
-- No automatic number catsing (use [`number()`](#number) instead)
+- No automatic number casting (use [`number()`](#number) instead)
 - No automatic multiple flags (use [`multiple()`](#multiple) isntead)
 - Alias can only be one character long (`parseArgs` limitation)
-- Short clusters: each character is its own flag, and only a last character takes a value (a separate token only when declared, an attached
-  `=value` always attaches, unlike `mri`)
+- Short clusters: split per character by `parseArgs` like `mri`, but a following token is only taken by a declared `string` last character
+  (`mri` gives it to the last character regardless)
 
 #### minimist
 
-- No automatic number catsing (use [`number()`](#number) instead)
+- No automatic number casting (use [`number()`](#number) instead)
 - No automatic multiple flags (use [`multiple()`](#multiple) isntead)
 - Missing: `opts.stopEarly`, `opts['--']`, dot-notation nesting, and slash-breaks
-- Short clusters: only a last character takes a value (a separate token only when declared, an attached `=value` always attaches), and no
-  slash-breaks (`-I/foo/bar` splits into flags instead of `I: '/foo/bar'`)
+- Short clusters: split per character by `parseArgs`. A following token is only taken by a declared `string` last character (`minimist`
+  gives it to the last character regardless), and no slash-breaks (`-I/foo/bar` splits into flags instead of `I: '/foo/bar'`)
 - Unknown flags cannot be excluded from the output
 
 #### yargs-parser
@@ -491,8 +428,8 @@ type Out = a.InferOutput<typeof config>; // { when?: Date }
   [`multiple()`](#multiple)),`opts.coerce`/`opts.normalize`, `opts.count`, `opts.envPrefix`, `opts.narg`, camel-case expansion, dot-notation
   nesting, and string input
 - Missing `parser.detailed()` (a custom [`UnknownHandler`](#parseconfig-args-unknown) is only a partial replacement)
-- Short clusters are always split per character (no `short-option-groups` toggle), only a last character takes a value (a separate token
-  only when declared, an attached `=value` always attaches), and no slash-breaks (`-I/foo/bar`)
+- Short clusters are split per character by `parseArgs` (no `short-option-groups` toggle). A following token is only taken by a declared
+  `string` last character (`yargs-parser` gives it to the last character regardless), and no slash-breaks (`-I/foo/bar`)
 - Added unknown-flag reporting
 
 ## Benchmarks
@@ -501,20 +438,20 @@ type Out = a.InferOutput<typeof config>; // { when?: Date }
 
 ```
 Load Times:
-  argibot       4.877ms
-  commander     17.870ms
-  minimist      4.443ms
-  mri           4.325ms
-  nopt          10.077ms
-  yargs-parser  12.968ms
+  argibot       5.13ms
+  commander     17.96ms
+  minimist      4.33ms
+  mri           4.35ms
+  nopt          10.12ms
+  yargs-parser  14.48ms
 
 Benchmark:
-  argibot       x    489,150 ops/sec ±0.02% (481,009 runs sampled)
-  commander     x    354,327 ops/sec ±0.03% (346,318 runs sampled)
-  minimist      x    494,830 ops/sec ±0.02% (485,038 runs sampled)
-  mri           x  2,158,602 ops/sec ±0.02% (2,098,704 runs sampled)
-  nopt          x    246,869 ops/sec ±0.04% (239,618 runs sampled)
-  yargs-parser  x     50,927 ops/sec ±0.06% (50,273 runs sampled)
+  argibot       x    501,824 ops/sec ±0.02% (491,581 runs sampled)
+  commander     x    368,453 ops/sec ±0.02% (363,378 runs sampled)
+  minimist      x    531,055 ops/sec ±0.02% (522,765 runs sampled)
+  mri           x  2,240,574 ops/sec ±0.02% (2,173,379 runs sampled)
+  nopt          x    246,307 ops/sec ±0.03% (242,760 runs sampled)
+  yargs-parser  x     50,789 ops/sec ±0.05% (50,282 runs sampled)
 ```
 
 As you can see, argibot sits in the middle ground. I could have made it faster to perform better in the benchmarks, but that would have
