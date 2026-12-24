@@ -385,7 +385,6 @@ type Out = a.InferOutput<typeof config>; // { when?: Date }
 ### By design:
 
 - **Only `string` and `boolean` flag types**, as imposed by `parseArgs`.
-- **`--no-` negation only works for [`boolean()`](#boolean) flags.**
 - **The `pipe()` rules are Typescript only.** Bypassing them from plain JavaScript leads to undefined behavior.
 - **Values in `schema()` must be [`pipe()`](#piperoot-stages) specs.** Plain `{ type, short?, … }` objects are rejected by Typescript (and
   remain undefined behavior from plain JavaScript).
@@ -438,18 +437,18 @@ type Out = a.InferOutput<typeof config>; // { when?: Date }
 
 ```
 Load Times:
-  argibot       5.13ms
-  commander     17.96ms
   minimist      4.33ms
   mri           4.35ms
+  argibot       5.13ms
   nopt          10.12ms
   yargs-parser  14.48ms
+  commander     17.96ms
 
 Benchmark:
+  mri           x  2,240,574 ops/sec ±0.02% (2,173,379 runs sampled)
+  minimist      x    531,055 ops/sec ±0.02% (522,765 runs sampled)
   argibot       x    501,824 ops/sec ±0.02% (491,581 runs sampled)
   commander     x    368,453 ops/sec ±0.02% (363,378 runs sampled)
-  minimist      x    531,055 ops/sec ±0.02% (522,765 runs sampled)
-  mri           x  2,240,574 ops/sec ±0.02% (2,173,379 runs sampled)
   nopt          x    246,307 ops/sec ±0.03% (242,760 runs sampled)
   yargs-parser  x     50,789 ops/sec ±0.05% (50,282 runs sampled)
 ```
