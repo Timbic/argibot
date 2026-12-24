@@ -1,5 +1,7 @@
 import type { Argv, StageInput } from "./types";
 
+export const obj = Object;
+
 export const makeStage = (_kind: string, stage: StageInput) => (typeof stage === "function" ? { post: [stage] } : stage);
 
 export const mapFlag = (fn: (value: unknown) => unknown) => (argv: Argv, name: string) => {

@@ -1,4 +1,5 @@
 import type { UnknownHandler } from "./types";
+import { obj } from "./utils";
 
 /**
  * Creates an unknown-flag handler for `parse()`.
@@ -26,6 +27,6 @@ export const guard =
 	(onUnknown: (flag: string) => void): UnknownHandler =>
 	(tokens, options) => {
 		for (const token of tokens) {
-			if (token.kind === "option" && !Object.hasOwn(options, token.name)) onUnknown(`--${token.name}`);
+			if (token.kind === "option" && !obj.hasOwn(options, token.name)) onUnknown(`--${token.name}`);
 		}
 	};

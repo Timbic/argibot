@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import type { Argv, Default, GuardToken, Schema, UnknownHandler } from "./types";
+import { obj } from "./utils";
 
 type ParseResult = {
 	values: Record<string, unknown>;
@@ -70,7 +71,7 @@ export const parse = <T = Default>(config?: Schema, args: string[] = [], unknown
 
 	const argv = parsed.values as unknown as Argv<T>;
 	argv._ = parsed.positionals;
-	Object.setPrototypeOf(argv, Object.prototype);
+	obj.setPrototypeOf(argv, obj.prototype);
 	if (end >= 0) argv._.push(...args.slice(end + 1));
 
 	if (_bound) for (const [name, spec] of _bound) if (spec.post) for (const fn of spec.post) fn(argv, name, spec.short);

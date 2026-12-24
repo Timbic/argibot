@@ -1,5 +1,6 @@
 import type { BaseTypeMap, FlagSpec, FlagType, HasMultiple, StageDescriptor, ValueOfKind, WithKind } from "./types";
 import type { PipeSpec } from "./infer";
+import { obj } from "./utils";
 
 type PipeStage = WithKind<"transformation", string, unknown> | WithKind<"action", string, unknown>;
 
@@ -67,7 +68,7 @@ export const pipe = <R extends FlagType, const S extends readonly PipeStage[]>(r
 	};
 	for (const part of [root, ...stages] as unknown as (StageDescriptor & { type?: FlagSpec["type"] })[]) {
 		const { pre, post, ...rest } = part;
-		Object.assign(spec, rest);
+		obj.assign(spec, rest);
 		add("pre", pre as FlagSpec["pre"]);
 		add("post", post as FlagSpec["pre"]);
 	}
