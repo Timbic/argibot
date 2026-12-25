@@ -6,6 +6,12 @@
   <a href="https://npmx.dev/package/argibot"><img src="https://img.shields.io/badge/npmx.dev-black?logo=npm" alt="view on npmx"></a>
 </p>
 
+**Argibot** is a TypeScript schema-based CLI parser, built on three pillars: **Speed**, **Size**, and **Flexibility**. It provides an API
+and mental model similar to [**Valibot**](https://www.npmjs.com/package/valibot), and is structured around Node's built-in `parseArgs`
+utility. This package is ESM-only and can be easily tree-shaken (minimal usage size is around 1.8 kB, or 1 kB if using it schemaless).
+
+> Note: it is advised to not use **argibot** without **TypeScript**.
+
 ## Installation
 
 With NPM:
@@ -40,6 +46,27 @@ type Schema = a.InferOutput<typeof schema>;
 const args = a.parse<Schema>(schema, process.argv.slice(2));
 ```
 
+## Key concepts
+
+The main power of **argibot** is its `schema()` function: it allows you to declare every flag of your CLI in a single object and get a fully
+typed result out of [`parse()`](#parseconfig-args-unknown), with no manual `argv` plumbing. Each value in the schema is built with
+[`pipe()`](#piperoot-stages), which composes one flag as a pipeline in a fixed order:
+
+_**type**_ -> _**transformations**_ -> _**actions**_
+
+- **type** - a root flag type defining the underlying value type ([`string()`](#string), [`boolean()`](#boolean), or a custom
+  [`flagType()`](#flagtypetype-stage)).
+- **transformations** - they change the data itself (for example [`number()`](#number) converts a numeric string to a number).
+- **actions** - they shape how the data is presented or derive additional values (for example [`alias()`](#aliasshort),
+  [`multiple()`](#multiple), [`fallback()`](#fallbackvalue)).
+
+The order above is enforced by TypeScript. Stages are produced by factories
+([`transformation()`](#transformation_kind-stage)/[`action()`](#action_kind-stage) or a built-in). A factory stage can be a bare
+post-processor, or a descriptor carrying `pre` processors (run before parsing, may rewrite the argument list), `post` processors, and option
+fields, so custom stages hook into every phase of parsing, not just the result. That is what gives you full control over custom flags
+without leaving the pipeline: build your own types, transformations and actions, and the schema treats them exactly like the built-ins.
+`InferOutput<typeof schema>` then derives the parsed shape for you.
+
 ## API
 
 ### schema(config)
@@ -53,7 +80,7 @@ Returns a schema object to be used inside [`parse()`](#parseconfig-args-unknown)
 Type: `Object`
 
 Flag definitions keyed by long flag name (without `--`). Every value must be a [`pipe()`](#piperoot-stages) spec. Plain option objects are
-rejected by Typescript.
+rejected by TypeScript.
 
 ### parse(config, args, unknown)
 
@@ -108,7 +135,7 @@ The flag type defining the underlying value type: [`string()`](#string), [`boole
 Transformation and action stages to apply in order. Each produced by a factory
 ([`transformation()`](#transformation_kind-stage)/[`action()`](#action_kind-stage) or a built-in like [`alias()`](#aliasshort)). Raw option
 objects are not accepted here, wrap descriptors in a factory instead. Each stage kind may appear only once within its class. Violations are
-Typescript errors.
+TypeScript errors.
 
 ### guard(onUnknown)
 
@@ -385,8 +412,8 @@ type Out = a.InferOutput<typeof config>; // { when?: Date }
 ### By design:
 
 - **Only `string` and `boolean` flag types**, as imposed by `parseArgs`.
-- **The `pipe()` rules are Typescript only.** Bypassing them from plain JavaScript leads to undefined behavior.
-- **Values in `schema()` must be [`pipe()`](#piperoot-stages) specs.** Plain `{ type, short?, … }` objects are rejected by Typescript (and
+- **The `pipe()` rules are TypeScript only.** Bypassing them from plain JavaScript leads to undefined behavior.
+- **Values in `schema()` must be [`pipe()`](#piperoot-stages) specs.** Plain `{ type, short?, … }` objects are rejected by TypeScript (and
   remain undefined behavior from plain JavaScript).
 - **Short aliases are a single character** (`parseArgs` limitation). Colliding with a single-character flag name (which automatically acts
   as its own short) leads to undefined behavior.
