@@ -12,7 +12,8 @@ import type { FlagSpec, LinkedMismatch, Schema, SchemaConfig } from "./types";
  * for boolean/unknown flags, split per character by `parseArgs`. Clusters
  * containing string flags are not supported (they follow `parseArgs`
  * cluster rules). Each short should be used by only one flag per schema
- * (see `alias()`).
+ * (see `alias()`). Additional names for the same value can be declared
+ * with `linkedString()`/`linkedBoolean()`.
  *
  * The schema captures the specs as they are at call time. Later mutations
  * to the config objects have no effect.

@@ -1,4 +1,4 @@
-import type { PostProcessor, PreProcessor } from "~/types";
+import type { FlagType, PostProcessor, PreProcessor } from "~/types";
 import { flagType, type FlagTypeOf } from "./utils";
 
 const linkPre =
@@ -24,27 +24,29 @@ const linkPost =
 		if (argv[target] !== undefined) argv[name] = argv[target];
 	};
 
-/**
- * Defines a string-valued flag linked to another flag `target` in the same
- * schema: `--linked` tokens are rewritten to the target flag before
- * parsing (so the target's transformations and actions apply), and the
- * target's final value is copied back under the linked name afterwards.
- * Declare the linked flag after its target so the copy sees transformed
- * values. `InferOutput` types the linked flag after its target; declaring
- * it before the target types it the same way, but the copy then holds the
- * pre-transformation value instead. The target must be present in the
- * schema with the same type (enforced at compile time).
- */
-export const linkedString = <T extends string>(target: T): FlagTypeOf<"string"> & { readonly __link: T } =>
-	flagType("string", { pre: [linkPre(target)], post: [linkPost(target)] }) as unknown as FlagTypeOf<"string"> & {
-		readonly __link: T;
-	};
+/** A flag type of underlying type `U` linked to the flag named `T` (type-level only). */
+export type LinkedFlagOf<U extends FlagType["type"], T extends string> = FlagTypeOf<U> & { readonly __link: T };
 
 /**
- * Defines a boolean-valued flag linked to another flag `target` in the
- * same schema; see `linkedString()`.
+ * Defines a string-valued flag linked to another flag in the same
+ * schema. Each linked flag is another name for the target's value, working
+ * around `parseArgs` one-short-per-flag limit. Declare the linked flag
+ * after its target so the copy sees transformed values.
+ *
+ * `InferOutput` types the linked flag after its target. The target must be present
+ * in the schema with the same type (enforced by TypeScript).
+ *
+ * @param target Name of the other flag in the same schema to link to (its long name, without `--`).
+ * @returns A flag type for use as the root of `pipe()`.
  */
-export const linkedBoolean = <T extends string>(target: T): FlagTypeOf<"boolean"> & { readonly __link: T } =>
-	flagType("boolean", { pre: [linkPre(target)], post: [linkPost(target)] }) as unknown as FlagTypeOf<"boolean"> & {
-		readonly __link: T;
-	};
+export const linkedString = <T extends string>(target: T) =>
+	flagType("string", { pre: [linkPre(target)], post: [linkPost(target)] }) as unknown as LinkedFlagOf<"string", T>;
+
+/**
+ * Same as {@link linkedString}, but for boolean-valued flags.
+ *
+ * @param target Name of the other flag in the same schema to link to (its long name, without `--`).
+ * @returns A flag type for use as the root of `pipe()`.
+ */
+export const linkedBoolean = <T extends string>(target: T) =>
+	flagType("boolean", { pre: [linkPre(target)], post: [linkPost(target)] }) as unknown as LinkedFlagOf<"boolean", T>;

@@ -11,7 +11,9 @@ type SingleChar<S extends string> = S extends `${infer _}${infer R}` ? (R extend
  * Use each short only once per schema, and avoid shorts that collide
  * with single-character flag names (`--x` gets `-x` by default). Such
  * collisions lead to undefined behavior. Reusing the same short in
- * separate schemas is fine.
+ * separate schemas is fine. `parseArgs` allows only one short per flag,
+ * so for additional names sharing the same value use
+ * `linkedString()`/`linkedBoolean()` targeting this flag instead.
  *
  * @param short Exactly one character (`parseArgs` limitations).
  * @returns An action stage for use inside `pipe()`.

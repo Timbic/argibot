@@ -17,14 +17,8 @@ export type PipeResult = FlagOption & { readonly __value: unknown; readonly __re
 
 export type SchemaConfig = Record<string, PipeResult>;
 
-/** The link target name carried (type-level only) by a linked spec, or `never`. */
 export type LinkTarget<Spec> = Spec extends { readonly __link: infer T } ? T : never;
 
-/**
- * Per-key validation for linked flags: a linked spec whose target is
- * missing from the config or has a different underlying `type` maps to
- * `never`, making the schema argument unassignable.
- */
 export type LinkedMismatch<C extends SchemaConfig> = {
 	[K in keyof C as [LinkTarget<C[K]>] extends [never] ? never : K]?: LinkTarget<C[K]> extends keyof C
 		? [C[LinkTarget<C[K]>]["type"], C[K]["type"]] extends [C[K]["type"], C[LinkTarget<C[K]>]["type"]]
