@@ -17,6 +17,25 @@ export type PipeResult = FlagOption & { readonly __value: unknown; readonly __re
 
 export type SchemaConfig = Record<string, PipeResult>;
 
+/**
+ * Per-key validation for linked flags: a linked spec whose target is
+ * missing from the config or has a different underlying `type` maps to
+ * `never`, making the schema argument unassignable.
+ */
+export type LinkedMismatch<C extends SchemaConfig> = {
+	[K in keyof C]?: C[K] extends { readonly __link: infer T }
+		? [T] extends [never]
+			? unknown
+			: T extends keyof C
+				? C[T]["type"] extends C[K]["type"]
+					? C[K]["type"] extends C[T]["type"]
+						? unknown
+						: never
+					: never
+				: never
+		: unknown;
+};
+
 export type Schema<out C extends SchemaConfig = SchemaConfig> = {
 	options: ParseArgsOptionsConfig;
 	readonly _bound: readonly (readonly [string, FlagSpec])[];

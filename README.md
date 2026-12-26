@@ -220,7 +220,17 @@ Defines a string-valued flag for use as the root of [`pipe()`](#piperoot-stages)
 Doesn't accept a following argument starting with `-` as the value: `--flag -42` leaves the flag empty (`{ flag: "" }`) and parses `-42` as
 its own flags. Instead use `--flag=-42` to get `{ flag: "-42" }`.
 
-**--------TRANSFORMATIONS--------**
+### linkedString(target)
+
+Defines a string-valued flag linked to another flag `target` in the same schema, for use as the root of [`pipe()`](#piperoot-stages):
+`--linked` tokens are rewritten to the target flag before parsing (so the target's transformations and actions apply however the value was
+provided), and the target's final value is copied back under the linked name afterwards. Declare the linked flag after its target so the
+copy sees transformed values — declaring it before types it the same way (`InferOutput` follows the target), but at runtime the copy then
+holds the pre-transformation value. The target must be present in the schema with the same type (enforced at compile time).
+
+### linkedBoolean(target)
+
+Boolean counterpart of [`linkedString()`](#linkedstringtarget); see there.
 
 ### number()
 

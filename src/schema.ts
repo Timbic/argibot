@@ -1,5 +1,5 @@
 import type { ParseArgsOptionsConfig } from "node:util";
-import type { FlagSpec, Schema, SchemaConfig } from "./types";
+import type { FlagSpec, LinkedMismatch, Schema, SchemaConfig } from "./types";
 
 /**
  * Creates a schema from a config, mapping flag names to `pipe()` specs.
@@ -25,7 +25,7 @@ import type { FlagSpec, Schema, SchemaConfig } from "./types";
  * const config = schema({ port: pipe(string(), fallback("3000")) });
  * ```
  */
-export const schema = <C extends SchemaConfig>(config: C): Schema<C> => {
+export const schema = <C extends SchemaConfig>(config: C & LinkedMismatch<C>): Schema<C> => {
 	const options: ParseArgsOptionsConfig = {};
 	const _bound: [string, FlagSpec][] = [];
 	for (const name in config) {
