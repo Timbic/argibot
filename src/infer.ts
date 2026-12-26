@@ -1,73 +1,61 @@
-import type { BaseTypeMap, FlagType, Has, HasMultiple, PipeResult, SchemaConfig, ValueOfKind, WithKind } from "./types";
+import type { BaseTypeMap, FlagType, Has, HasMultiple, LinkTarget, PipeResult, SchemaConfig, ValueOfKind, WithKind } from "./types";
 
 export type PipeSpec<R extends FlagType, S extends readonly unknown[]> = PipeResult & {
 	readonly type: R["type"];
 	readonly __value: HasMultiple<readonly [R, ...S]> extends true ? CoreFor<R, S>[] : CoreFor<R, S>;
-	readonly __required: HasKindOf<S, "fallback"> extends true ? true : HasBareDefault<readonly [R, ...S]>;
-	readonly __shorts: LiteralString<ValueOfKind<S, "alias">> | ShortsOfProps<readonly [R, ...S]>;
-	readonly __link: R extends { readonly __link: infer T } ? T : never;
-};
-
-type ShortsOfProps<S extends readonly unknown[]> = S[number] extends infer T
-	? T extends { short: infer Sh; post: unknown }
-		? LiteralString<Sh>
-		: never
-	: never;
-
-type HasBareDefault<S extends readonly unknown[]> = Has<S, { default: unknown }>;
+	readonly __required: HasKindOf<S, "fallback"> extends true ? true : Has<readonly [R, ...S], { default: unknown }>;
+	readonly __shorts: LiteralString<ValueOfKind<S, "alias"> | Extract<S[number], { short: unknown; post: unknown }>["short"]>;
+} & (R extends { readonly __link: infer T } ? { readonly __link: T } : object);
 
 type HasKindOf<S extends readonly unknown[], K extends string> = Has<S, WithKind<string, K, unknown>>;
 
+type IsCustomValue<K, V> = string extends K
+	? false
+	: K extends "number"
+		? false
+		: [V] extends [true]
+			? false
+			: unknown extends V
+				? false
+				: true;
+
 type CustomCore<S extends readonly unknown[]> = S extends readonly [...infer Rest, infer Last]
-	? Last extends WithKind<"transformation", infer K extends string, infer V>
-		? string extends K
-			? CustomCore<Rest>
-			: K extends "number"
-				? CustomCore<Rest>
-				: V extends true
-					? CustomCore<Rest>
-					: unknown extends V
-						? CustomCore<Rest>
-						: V
+	? Last extends WithKind<"transformation", infer K, infer V>
+		? IsCustomValue<K, V> extends true
+			? V
+			: CustomCore<Rest>
 		: CustomCore<Rest>
 	: never;
 
-type CoreFor<R extends FlagType, S extends readonly unknown[]> =
-	CustomCore<S> extends infer C
-		? [C] extends [never]
-			? BaseTypeMap[R["type"]] | (R["type"] extends "string" ? (HasKindOf<S, "number"> extends true ? number : never) : never)
-			: C
-		: never;
+type CoreFor<R extends FlagType, S extends readonly unknown[]> = [CustomCore<S>] extends [never]
+	? BaseTypeMap[R["type"]] | ([R["type"], HasKindOf<S, "number">] extends ["string", true] ? number : never)
+	: CustomCore<S>;
 
 type LiteralString<T> = T extends string ? (string extends T ? never : T) : never;
 
-type OutputShorts<Spec extends PipeResult> = Spec["__shorts"];
-
-type KeysOf<Spec extends PipeResult, Name extends string> = Name | (OutputShorts<Spec> & string);
-
 type Prettify<T> = { [K in keyof T]: T[K] } & object;
 
-type SpecValue<C extends SchemaConfig, K extends keyof C> = C[K] extends { readonly __link: infer T }
-	? [T] extends [never]
-		? C[K]["__value"]
-		: T extends keyof C
-			? SpecValue<C, T>
-			: C[K]["__value"]
-	: C[K]["__value"];
+type SpecField<C extends SchemaConfig, K extends keyof C, F extends "__value" | "__required", Seen extends keyof C = never> = K extends Seen
+	? C[K][F]
+	: [LinkTarget<C[K]>] extends [never]
+		? C[K][F]
+		: LinkTarget<C[K]> extends infer T
+			? T extends keyof C
+				? SpecField<C, T, F, Seen | K>
+				: C[K][F]
+			: C[K][F];
 
-type SpecRequired<C extends SchemaConfig, K extends keyof C> = C[K] extends { readonly __link: infer T }
-	? [T] extends [never]
-		? C[K]["__required"]
-		: T extends keyof C
-			? SpecRequired<C, T>
-			: C[K]["__required"]
-	: C[K]["__required"];
+type ResolvedConfig<C extends SchemaConfig> = {
+	[K in keyof C]: {
+		readonly keys: (K & string) | C[K]["__shorts"];
+		readonly required: SpecField<C, K, "__required">;
+		readonly value: SpecField<C, K, "__value">;
+	};
+};
 
-type FromConfig<C extends SchemaConfig> = Prettify<
-	{
-		[K in keyof C as SpecRequired<C, K> extends true ? KeysOf<C[K], K & string> : never]: SpecValue<C, K>;
-	} & {
-		[K in keyof C as SpecRequired<C, K> extends true ? never : KeysOf<C[K], K & string>]?: SpecValue<C, K>;
+type FromConfig<C extends SchemaConfig, R extends ResolvedConfig<C> = ResolvedConfig<C>> = Prettify<
+	{ [K in keyof R as R[K]["required"] extends true ? R[K]["keys"] : never]: R[K]["value"] } & {
+		[K in keyof R as R[K]["required"] extends true ? never : R[K]["keys"]]?: R[K]["value"];
 	}
 >;
 
@@ -83,6 +71,8 @@ type FromConfig<C extends SchemaConfig> = Prettify<
  * const argv = parse<MySchema>(config, args);
  * ```
  */
-export type InferOutput<T> = (T extends { readonly _config?: infer C } ? C : T) extends infer Config extends SchemaConfig
-	? FromConfig<Config>
-	: never;
+export type InferOutput<T> = T extends { readonly _config?: infer C extends SchemaConfig }
+	? FromConfig<C>
+	: T extends SchemaConfig
+		? FromConfig<T>
+		: never;
