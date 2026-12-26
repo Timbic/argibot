@@ -42,6 +42,10 @@ type ValidStages<R extends FlagType, S extends readonly unknown[]> =
 				: never
 		: never;
 
+const add = (spec: FlagSpec, key: "pre" | "post", val: FlagSpec["pre"]) => {
+	if (val) (spec[key] ??= []).push(...(Array.isArray(val) ? val : [val]));
+};
+
 /**
  * Combines a flag type with stages into a single flag spec for `schema()`.
  *
@@ -63,14 +67,11 @@ type ValidStages<R extends FlagType, S extends readonly unknown[]> =
  */
 export const pipe = <R extends FlagType, const S extends readonly PipeStage[]>(root: R, ...stages: S & ValidStages<R, S>) => {
 	const spec = {} as FlagSpec;
-	const add = (key: "pre" | "post", val: FlagSpec["pre"]) => {
-		if (val) (spec[key] ??= []).push(...(Array.isArray(val) ? val : [val]));
-	};
 	for (const part of [root, ...stages] as unknown as (StageDescriptor & { type?: FlagSpec["type"] })[]) {
 		const { pre, post, ...rest } = part;
 		obj.assign(spec, rest);
-		add("pre", pre as FlagSpec["pre"]);
-		add("post", post as FlagSpec["pre"]);
+		add(spec, "pre", pre as FlagSpec["pre"]);
+		add(spec, "post", post as FlagSpec["pre"]);
 	}
 	return spec as unknown as PipeSpec<R, S>;
 };
