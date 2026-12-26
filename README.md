@@ -6,7 +6,7 @@
   <a href="https://npmx.dev/package/argibot"><img src="https://img.shields.io/badge/npmx.dev-black?logo=npm" alt="view on npmx"></a>
 </p>
 
-**Argibot** is a TypeScript schema-based CLI parser, built on three pillars: **Speed**, **Size**, and **Flexibility**. It provides an API
+**`argibot`** is a TypeScript schema-based CLI parser, built on three pillars: **Speed**, **Size**, and **Flexibility**. It provides an API
 and mental model similar to [**Valibot**](https://www.npmjs.com/package/valibot), and is structured around Node's built-in `parseArgs`
 utility. This package is ESM-only and can be easily tree-shaken (minimal usage size is around 1.8 kB, or 1 kB if using it schemaless).
 
@@ -104,8 +104,8 @@ order, it:
 
 Type: `Object` <br> Default: `{}`
 
-A schema created with [`schema()`](#schemaconfig), hand-made partial configs are not accepted. If schema is undefined, tokens go straight to
-`parseArgs` with no options, that means no alias canonicalization, coercion, or pre/post processing applies.
+A schema created with [`schema()`](#schemaconfig); hand-made partial configs are not accepted. If schema is undefined, tokens go straight to
+`parseArgs` with no options: that means no alias canonicalization, coercion, or pre/post processing applies.
 
 #### args
 
@@ -222,15 +222,27 @@ its own flags. Instead use `--flag=-42` to get `{ flag: "-42" }`.
 
 ### linkedString(target)
 
-Defines a string-valued flag linked to another flag `target` in the same schema, for use as the root of [`pipe()`](#piperoot-stages):
-`--linked` tokens are rewritten to the target flag before parsing (so the target's transformations and actions apply however the value was
-provided), and the target's final value is copied back under the linked name afterwards. Declare the linked flag after its target so the
-copy sees transformed values — declaring it before types it the same way (`InferOutput` follows the target), but at runtime the copy then
-holds the pre-transformation value. The target must be present in the schema with the same type (enforced at compile time).
+Defines a string-valued flag linked to another flag in the same schema for use as the root of [`pipe()`](#piperoot-stages). Declare the
+linked flag after its target so the copy sees transformed values. `InferOutput` types the linked flag after its target. The target must be
+present in the schema with the same type (enforced by TypeScript). For more info see [Advanced usage](#linked-flags).
+
+#### target
+
+Type: `String`
+
+Name of the other flag in the same schema to link to (its long name, without `--`).
 
 ### linkedBoolean(target)
 
-Boolean counterpart of [`linkedString()`](#linkedstringtarget); see there.
+Boolean counterpart of [`linkedString()`](#linkedstringtarget). For more info see [Advanced usage](#linked-flags).
+
+#### target
+
+Type: `String`
+
+Name of the other flag in the same schema to link to (its long name, without `--`).
+
+**--------TRANSFORMATIONS--------**
 
 ### number()
 
@@ -352,6 +364,78 @@ const config = a.schema({
 a.parse(config, ["--foo", "bar", "--wat=1"], onUnknown); // throws Error: Unknown flag: --wat
 ```
 
+### Linked flags
+
+> Note: this feature is still experimental, some behavior may change in the future.
+
+**argibot** provides two type functions: linkedString() and linkedBoolean(), which can be used to make some crazy things!!! The most common
+use case is giving one flag several names: `parseArgs` allows only one short alias per flag, but any number of linked flags can point at the
+same root key:
+
+```ts
+const config = a.schema({
+  foo: a.pipe(a.string(), a.alias("f")),
+  baz: a.pipe(a.linkedString("foo")),
+  qux: a.pipe(a.linkedString("foo")),
+});
+
+a.parse(config, ["--qux", "v"]); // { foo: "v", f: "v", baz: "v", qux: "v", _: [] }
+a.parse(config, ["-f", "v"]); // same result
+```
+
+Linking directly to the root key always works, however many links point at it. Linking to another _link_ (`qux` -> `baz` -> `foo`) is not
+guaranteed: propagation depends on declaration order, so always link to the root key instead of chaining links.
+
+Declaration order decides what the copy sees, because post-processors run in schema order. Declaring the linked flag **after** its target
+copies the transformed value, so both keys stay in sync. Declaring it **before** copies _before_ the target's transformations run, so the
+linked key intentionally keeps the raw value while the target is transformed:
+
+```ts
+const config = a.schema({
+  copies: a.pipe(a.linkedString("count")),
+  count: a.pipe(a.string(), a.number()),
+});
+
+a.parse(config, ["--count", "42"]); // { count: 42, copies: "42" }
+```
+
+Transformations can also be declared on the linked flag itself, and then apply only to the linked key, after the copy:
+
+```ts
+const config = a.schema({
+  count: a.pipe(a.string()),
+  copies: a.pipe(a.linkedString("count"), a.number()),
+});
+
+a.parse(config, ["--count", "42"]); // { count: "42", copies: 42 }
+a.parse(config, ["--copies", "42"]); // same result
+```
+
+The target must be present in the schema with the same underlying type as the link (`linkedString` <-> `string`, `linkedBoolean` <->
+`boolean`). Both violations are TypeScript errors:
+
+```ts
+a.schema({ muted: a.pipe(a.linkedBoolean("username")) }); // TypeScript error: target "username" is missing or is not boolean
+```
+
+From plain JavaScript (no type checking) a missing target is not fatal: the rewrite lands on an unknown flag and the linked key mirrors
+whatever `parseArgs` makes of it.
+
+`InferOutput` types a linked flag after its target: value type and requiredness follow the target spec, recursively through chains of links
+regardless of declaration order. Note the caveat above: when a link is declared before its target, the runtime value is the
+pre-transformation copy, while the inferred type still describes the target's transformed value, so:
+
+```ts
+const config = a.schema({
+  copies: a.pipe(a.linkedString("count")),
+  count: a.pipe(a.string(), a.number()),
+});
+
+type Out = a.InferOutput<typeof config>; // {copies?: string | number; count?: string | number}
+```
+
+However `copies` cannot be a number type.
+
 ### Hand-written and customized output types
 
 By default you derive the result shape with `InferOutput`, but `parse()` also accepts a type you write yourself. `_` (the positionals) is
@@ -422,7 +506,7 @@ type Out = a.InferOutput<typeof config>; // { when?: Date }
 ### By design:
 
 - **Only `string` and `boolean` flag types**, as imposed by `parseArgs`.
-- **The `pipe()` rules are TypeScript only.** Bypassing them from plain JavaScript leads to undefined behavior.
+- **The `pipe()` rules are TypeScript-only.** Bypassing them from plain JavaScript leads to undefined behavior.
 - **Values in `schema()` must be [`pipe()`](#piperoot-stages) specs.** Plain `{ type, short?, … }` objects are rejected by TypeScript (and
   remain undefined behavior from plain JavaScript).
 - **Short aliases are a single character** (`parseArgs` limitation). Colliding with a single-character flag name (which automatically acts
@@ -437,36 +521,37 @@ type Out = a.InferOutput<typeof config>; // { when?: Date }
 - **Node.js only.** Built on `node:util`'s `parseArgs` (build target `node22`). No browser support.
 - **Flat flags only.** No nested/dotted objects (`--foo.bar` stays a literal `"foo.bar"` key), no subcommands, and no named/typed
   positionals. All positionals land undifferentiated under `_`.
-- **Each short may be used by only one flag per schema** (I already have an idea on how to solve this).
 
 ## Comparison
 
 #### mri
 
 - No automatic number casting (use [`number()`](#number) instead)
-- No automatic multiple flags (use [`multiple()`](#multiple) isntead)
-- Alias can only be one character long (`parseArgs` limitation)
+- No automatic multiple flags (use [`multiple()`](#multiple) instead)
+- Aliases can only be one character long (`parseArgs` limitation)
 - Short clusters: split per character by `parseArgs` like `mri`, but a following token is only taken by a declared `string` last character
   (`mri` gives it to the last character regardless)
+- Added linked flags
 
 #### minimist
 
 - No automatic number casting (use [`number()`](#number) instead)
-- No automatic multiple flags (use [`multiple()`](#multiple) isntead)
+- No automatic multiple flags (use [`multiple()`](#multiple) instead)
 - Missing: `opts.stopEarly`, `opts['--']`, dot-notation nesting, and slash-breaks
 - Short clusters: split per character by `parseArgs`. A following token is only taken by a declared `string` last character (`minimist`
   gives it to the last character regardless), and no slash-breaks (`-I/foo/bar` splits into flags instead of `I: '/foo/bar'`)
 - Unknown flags cannot be excluded from the output
+- Added linked flags
 
 #### yargs-parser
 
-- Missing: `opts.config`/`configObjects`, `opts.configuration`, `opts.array` (kinda replacement:
-  [`multiple()`](#multiple)),`opts.coerce`/`opts.normalize`, `opts.count`, `opts.envPrefix`, `opts.narg`, camel-case expansion, dot-notation
-  nesting, and string input
+- Missing: `opts.config`/`configObjects`, `opts.configuration`, `opts.array` (kinda replacement: [`multiple()`](#multiple)),
+  `opts.coerce`/`opts.normalize`, `opts.count`, `opts.envPrefix`, `opts.narg`, camel-case expansion, dot-notation nesting, and string input
 - Missing `parser.detailed()` (a custom [`UnknownHandler`](#parseconfig-args-unknown) is only a partial replacement)
 - Short clusters are split per character by `parseArgs` (no `short-option-groups` toggle). A following token is only taken by a declared
   `string` last character (`yargs-parser` gives it to the last character regardless), and no slash-breaks (`-I/foo/bar`)
 - Added unknown-flag reporting
+- Added linked flags
 
 ## Benchmarks
 
