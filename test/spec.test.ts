@@ -1,42 +1,45 @@
 import { describe, expect, test } from "vitest";
 import * as a from "~/index";
+import { methods, run } from "./run.ts";
 
-describe("traditional unknown flags", () => {
+describe.each(methods)("%s / traditional unknown flags", (method) => {
+	const fn = run(method);
+
 	test("should parse long flags with attached values", () => {
-		expect(a.parse(undefined, ["--username=alice", "loose"])).toEqual({
+		expect(fn(undefined, ["--username=alice", "loose"])).toEqual({
 			username: "alice",
 			_: ["loose"],
 		});
-		expect(a.parse(undefined, ["--offset=-123"])).toEqual({
+		expect(fn(undefined, ["--offset=-123"])).toEqual({
 			offset: "-123",
 			_: [],
 		});
-		expect(a.parse(undefined, ["--count=0"])).toEqual({
+		expect(fn(undefined, ["--count=0"])).toEqual({
 			count: "0",
 			_: [],
 		});
 	});
 
 	test("should keep the last repeated unknown flag value", () => {
-		expect(a.parse(undefined, ["--tag=first", "--tag=last"])).toEqual({
+		expect(fn(undefined, ["--tag=first", "--tag=last"])).toEqual({
 			tag: "last",
 			_: [],
 		});
 	});
 
 	test("should not consume the following token for bare long flags", () => {
-		expect(a.parse(undefined, ["--token", "secret"])).toEqual({
+		expect(fn(undefined, ["--token", "secret"])).toEqual({
 			token: true,
 			_: ["secret"],
 		});
-		expect(a.parse(undefined, ["--enabled"])).toEqual({
+		expect(fn(undefined, ["--enabled"])).toEqual({
 			enabled: true,
 			_: [],
 		});
 	});
 
 	test("should split short clusters per character", () => {
-		expect(a.parse(undefined, ["-fast", "yay"])).toEqual({
+		expect(fn(undefined, ["-fast", "yay"])).toEqual({
 			f: true,
 			a: true,
 			s: true,
@@ -46,71 +49,73 @@ describe("traditional unknown flags", () => {
 	});
 
 	test("should treat single short flags as booleans without consuming the following token", () => {
-		expect(a.parse(undefined, ["-w", "great"])).toEqual({
+		expect(fn(undefined, ["-w", "great"])).toEqual({
 			w: true,
 			_: ["great"],
 		});
-		expect(a.parse(undefined, ["-x"])).toEqual({
+		expect(fn(undefined, ["-x"])).toEqual({
 			x: true,
 			_: [],
 		});
 	});
 
 	test("should negate unknown long flags with --no-", () => {
-		expect(a.parse(undefined, ["--no-muted"])).toEqual({
+		expect(fn(undefined, ["--no-muted"])).toEqual({
 			muted: false,
 			_: [],
 		});
 	});
 
 	test("should treat tokens after -- as positional verbatim", () => {
-		expect(a.parse(undefined, ["--enabled", "--", "--after-terminator", "trailing"])).toEqual({
+		expect(fn(undefined, ["--enabled", "--", "--after-terminator", "trailing"])).toEqual({
 			enabled: true,
 			_: ["--after-terminator", "trailing"],
 		});
-		expect(a.parse(undefined, ["--", "--"])).toEqual({
+		expect(fn(undefined, ["--", "--"])).toEqual({
 			_: ["--"],
 		});
 	});
 });
 
-describe("negated flags (--no-)", () => {
+describe.each(methods)("%s / negated flags (--no-)", (method) => {
+	const fn = run(method);
+
 	test("should negate unknown flags without consuming the following token", () => {
-		expect(a.parse(undefined, ["--no-color"])).toEqual({
+		expect(fn(undefined, ["--no-color"])).toEqual({
 			color: false,
 			_: [],
 		});
-		expect(a.parse(undefined, ["--no-color", "blue"])).toEqual({
+		expect(fn(undefined, ["--no-color", "blue"])).toEqual({
 			color: false,
 			_: ["blue"],
 		});
 	});
 
 	test("should handle incorrect --no forms", () => {
-		expect(a.parse(undefined, ["--no-"])).toEqual({
+		expect(fn(undefined, ["--no-"])).toEqual({
 			"": false,
 			"_": [],
 		});
-		expect(a.parse(undefined, ["--no"])).toEqual({
+		expect(fn(undefined, ["--no"])).toEqual({
 			no: true,
 			_: [],
 		});
-		expect(a.parse(undefined, ["--no--color"])).toEqual({
+		expect(fn(undefined, ["--no--color"])).toEqual({
 			"-color": false,
 			"_": [],
 		});
-		expect(a.parse(undefined, ["--NO-color"])).toEqual({
+		expect(fn(undefined, ["--NO-color"])).toEqual({
 			"NO-color": true,
 			"_": [],
 		});
 	});
 
 	test("should not treat attached values on --no- as negation", () => {
-		expect(a.parse(undefined, ["--no-color=red"])).toEqual({
+		expect(fn(undefined, ["--no-color=red"])).toEqual({
 			"no-color": "red",
 			"_": [],
 		});
-		expect(a.parse(undefined, ["--no-color="])).toEqual({
+		expect(fn(undefined, ["--no-color="])).toEqual({
 			"no-color": "",
 			"_": [],
 		});
@@ -118,11 +123,11 @@ describe("negated flags (--no-)", () => {
 
 	test("should negate declared string() flags to boolean false without consuming the following token", () => {
 		const stringSchema = a.schema({ username: a.pipe(a.string()) });
-		expect(a.parse(stringSchema, ["--no-username"])).toEqual({
+		expect(fn(stringSchema, ["--no-username"])).toEqual({
 			username: false,
 			_: [],
 		});
-		expect(a.parse(stringSchema, ["--no-username", "alice"])).toEqual({
+		expect(fn(stringSchema, ["--no-username", "alice"])).toEqual({
 			username: false,
 			_: ["alice"],
 		});
@@ -130,7 +135,7 @@ describe("negated flags (--no-)", () => {
 
 	test("should not negate declared string() flags with attached values", () => {
 		const stringSchema = a.schema({ username: a.pipe(a.string()) });
-		expect(a.parse(stringSchema, ["--no-username=alice"])).toEqual({
+		expect(fn(stringSchema, ["--no-username=alice"])).toEqual({
 			"no-username": "alice",
 			"_": [],
 		});
@@ -138,11 +143,11 @@ describe("negated flags (--no-)", () => {
 
 	test("should negate declared boolean() flags", () => {
 		const booleanSchema = a.schema({ enabled: a.pipe(a.boolean()) });
-		expect(a.parse(booleanSchema, ["--no-enabled"])).toEqual({
+		expect(fn(booleanSchema, ["--no-enabled"])).toEqual({
 			enabled: false,
 			_: [],
 		});
-		expect(a.parse(booleanSchema, ["--enabled"])).toEqual({
+		expect(fn(booleanSchema, ["--enabled"])).toEqual({
 			enabled: true,
 			_: [],
 		});
@@ -150,7 +155,7 @@ describe("negated flags (--no-)", () => {
 
 	test("should not consume the following token after a negated boolean() flag", () => {
 		const booleanSchema = a.schema({ enabled: a.pipe(a.boolean()) });
-		expect(a.parse(booleanSchema, ["--no-enabled", "yes"])).toEqual({
+		expect(fn(booleanSchema, ["--no-enabled", "yes"])).toEqual({
 			enabled: false,
 			_: ["yes"],
 		});
@@ -158,20 +163,22 @@ describe("negated flags (--no-)", () => {
 
 	test("should treat attached values on negated boolean() flags as literal no- keys", () => {
 		const booleanSchema = a.schema({ enabled: a.pipe(a.boolean()) });
-		expect(a.parse(booleanSchema, ["--no-enabled=true"])).toEqual({
+		expect(fn(booleanSchema, ["--no-enabled=true"])).toEqual({
 			"no-enabled": "true",
 			"_": [],
 		});
-		expect(a.parse(booleanSchema, ["--no-enabled=false"])).toEqual({
+		expect(fn(booleanSchema, ["--no-enabled=false"])).toEqual({
 			"no-enabled": "false",
 			"_": [],
 		});
 	});
 });
 
-describe("short clusters", () => {
+describe.each(methods)("%s / short clusters", (method) => {
+	const fn = run(method);
+
 	test("should split unknown clusters per character and leave following tokens positional", () => {
-		expect(a.parse(undefined, ["-xyz", "val"])).toEqual({
+		expect(fn(undefined, ["-xyz", "val"])).toEqual({
 			x: true,
 			y: true,
 			z: true,
@@ -180,7 +187,7 @@ describe("short clusters", () => {
 	});
 
 	test("should explode =value inside unknown clusters per character", () => {
-		expect(a.parse(undefined, ["-bz=bar"])).toEqual({
+		expect(fn(undefined, ["-bz=bar"])).toEqual({
 			"b": true,
 			"z": true,
 			"=": true,
@@ -195,7 +202,7 @@ describe("short clusters", () => {
 			verbose: a.pipe(a.boolean(), a.alias("v")),
 			force: a.pipe(a.boolean(), a.alias("f")),
 		});
-		expect(a.parse(bools, ["-vf"])).toEqual({
+		expect(fn(bools, ["-vf"])).toEqual({
 			verbose: true,
 			force: true,
 			v: true,
@@ -209,7 +216,7 @@ describe("short clusters", () => {
 			verbose: a.pipe(a.boolean(), a.alias("v")),
 			force: a.pipe(a.boolean(), a.alias("f")),
 		});
-		expect(a.parse(bools, ["-vfx"])).toEqual({
+		expect(fn(bools, ["-vfx"])).toEqual({
 			verbose: true,
 			force: true,
 			v: true,
@@ -217,7 +224,7 @@ describe("short clusters", () => {
 			x: true,
 			_: [],
 		});
-		expect(a.parse(bools, ["-vx", "val"])).toEqual({
+		expect(fn(bools, ["-vx", "val"])).toEqual({
 			verbose: true,
 			v: true,
 			x: true,
@@ -230,7 +237,7 @@ describe("short clusters", () => {
 			verbose: a.pipe(a.boolean(), a.alias("v")),
 			output: a.pipe(a.string(), a.alias("o")),
 		});
-		expect(a.parse(mixed, ["-vo", "report.txt"])).toEqual({
+		expect(fn(mixed, ["-vo", "report.txt"])).toEqual({
 			verbose: true,
 			output: "report.txt",
 			v: true,
@@ -244,7 +251,7 @@ describe("short clusters", () => {
 			verbose: a.pipe(a.boolean(), a.alias("v")),
 			output: a.pipe(a.string(), a.alias("o")),
 		});
-		expect(a.parse(mixed, ["-vo=report.txt"])).toEqual({
+		expect(fn(mixed, ["-vo=report.txt"])).toEqual({
 			verbose: true,
 			output: "=report.txt",
 			v: true,
@@ -258,12 +265,12 @@ describe("short clusters", () => {
 			verbose: a.pipe(a.boolean(), a.alias("v")),
 			output: a.pipe(a.string(), a.alias("o")),
 		});
-		expect(a.parse(mixed, ["-ov", "report.txt"])).toEqual({
+		expect(fn(mixed, ["-ov", "report.txt"])).toEqual({
 			output: "v",
 			o: "v",
 			_: ["report.txt"],
 		});
-		expect(a.parse(mixed, ["-oz", "report.txt"])).toEqual({
+		expect(fn(mixed, ["-oz", "report.txt"])).toEqual({
 			output: "z",
 			o: "z",
 			_: ["report.txt"],
@@ -275,7 +282,7 @@ describe("short clusters", () => {
 			verbose: a.pipe(a.boolean(), a.alias("v")),
 			foo: a.pipe(a.string(), a.alias("f")),
 		});
-		expect(a.parse(boolAndString, ["-vf", "hello"])).toEqual({
+		expect(fn(boolAndString, ["-vf", "hello"])).toEqual({
 			verbose: true,
 			foo: "hello",
 			v: true,
@@ -289,7 +296,7 @@ describe("short clusters", () => {
 			verbose: a.pipe(a.boolean(), a.alias("v")),
 			foo: a.pipe(a.string(), a.alias("f")),
 		});
-		expect(a.parse(boolAndString, ["-fv", "hello"])).toEqual({
+		expect(fn(boolAndString, ["-fv", "hello"])).toEqual({
 			foo: "v",
 			f: "v",
 			_: ["hello"],
@@ -297,19 +304,21 @@ describe("short clusters", () => {
 	});
 });
 
-describe("edge cases without a schema", () => {
+describe.each(methods)("%s / edge cases without a schema", (method) => {
+	const fn = run(method);
+
 	test("should return only positionals with no arguments", () => {
-		expect(a.parse()).toEqual({ _: [] });
-		expect(a.parse(undefined, [])).toEqual({ _: [] });
+		expect(fn()).toEqual({ _: [] });
+		expect(fn(undefined, [])).toEqual({ _: [] });
 	});
 
 	test("should treat empty and whitespace-only strings as positional", () => {
-		expect(a.parse(undefined, [""])).toEqual({ _: [""] });
-		expect(a.parse(undefined, ["  ", "  "])).toEqual({ _: ["  ", "  "] });
+		expect(fn(undefined, [""])).toEqual({ _: [""] });
+		expect(fn(undefined, ["  ", "  "])).toEqual({ _: ["  ", "  "] });
 	});
 
 	test("should split slashes into per-character flags (no slash breaks)", () => {
-		expect(a.parse(undefined, ["-I/foo/bar"])).toEqual({
+		expect(fn(undefined, ["-I/foo/bar"])).toEqual({
 			"I": true,
 			"/": true,
 			"f": true,
@@ -319,7 +328,7 @@ describe("edge cases without a schema", () => {
 			"r": true,
 			"_": [],
 		});
-		expect(a.parse(undefined, ["-xyz/foo"])).toEqual({
+		expect(fn(undefined, ["-xyz/foo"])).toEqual({
 			"x": true,
 			"y": true,
 			"z": true,
@@ -331,39 +340,39 @@ describe("edge cases without a schema", () => {
 	});
 
 	test("should handle malformed dash tokens", () => {
-		expect(a.parse(undefined, ["-"])).toEqual({ _: ["-"] });
-		expect(a.parse(undefined, ["-=x"])).toEqual({ "=": true, "x": true, "_": [] });
-		expect(a.parse(undefined, ["---foo"])).toEqual({ "-foo": true, "_": [] });
+		expect(fn(undefined, ["-"])).toEqual({ _: ["-"] });
+		expect(fn(undefined, ["-=x"])).toEqual({ "=": true, "x": true, "_": [] });
+		expect(fn(undefined, ["---foo"])).toEqual({ "-foo": true, "_": [] });
 	});
 
 	test("should keep dotted names as flat keys", () => {
-		expect(a.parse(undefined, ["--foo.bar", "3"])).toEqual({
+		expect(fn(undefined, ["--foo.bar", "3"])).toEqual({
 			"foo.bar": true,
 			"_": ["3"],
 		});
 	});
 
 	test("should keep newlines in attached values", () => {
-		expect(a.parse(undefined, ["--s=X\nX"])).toEqual({ s: "X\nX", _: [] });
+		expect(fn(undefined, ["--s=X\nX"])).toEqual({ s: "X\nX", _: [] });
 	});
 
 	test("should not consume separate unknown short values containing newlines", () => {
-		expect(a.parse(undefined, ["-s", "X\nX"])).toEqual({ s: true, _: ["X\nX"] });
+		expect(fn(undefined, ["-s", "X\nX"])).toEqual({ s: true, _: ["X\nX"] });
 	});
 
 	test("should pass through non-string tokens untouched", () => {
-		expect(a.parse(undefined, [1234] as unknown as string[])).toEqual({ _: [1234] });
-		expect(a.parse(undefined, ["--x", 567] as unknown as string[])).toEqual({ x: true, _: [567] });
-		expect(a.parse(undefined, [true] as unknown as string[])).toEqual({ _: [true] });
+		expect(fn(undefined, [1234] as unknown as string[])).toEqual({ _: [1234] });
+		expect(fn(undefined, ["--x", 567] as unknown as string[])).toEqual({ x: true, _: [567] });
+		expect(fn(undefined, [true] as unknown as string[])).toEqual({ _: [true] });
 	});
 
 	test("should throw on null and undefined tokens", () => {
-		expect(() => a.parse(undefined, [null] as unknown as string[])).toThrow(TypeError);
-		expect(() => a.parse(undefined, [undefined] as unknown as string[])).toThrow(TypeError);
+		expect(() => fn(undefined, [null] as unknown as string[])).toThrow(TypeError);
+		expect(() => fn(undefined, [undefined] as unknown as string[])).toThrow(TypeError);
 	});
 
 	test("should split astral cluster characters into UTF-16 surrogate halves", () => {
-		expect(a.parse(undefined, ["-a\uD83D\uDE00b"])).toEqual({
+		expect(fn(undefined, ["-a\uD83D\uDE00b"])).toEqual({
 			"a": true,
 			"\uD83D": true,
 			"\uDE00": true,
@@ -373,41 +382,41 @@ describe("edge cases without a schema", () => {
 	});
 
 	test("should drop __proto__ flags but keep constructor and toString", () => {
-		expect(a.parse(undefined, ["--__proto__=x"])).toEqual({ _: [] });
-		expect(a.parse(undefined, ["--__proto__"])).toEqual({ _: [] });
-		expect(a.parse(undefined, ["--constructor=x"])).toEqual({ constructor: "x", _: [] });
-		expect(a.parse(undefined, ["--toString"])).toEqual({ toString: true, _: [] });
+		expect(fn(undefined, ["--__proto__=x"])).toEqual({ _: [] });
+		expect(fn(undefined, ["--__proto__"])).toEqual({ _: [] });
+		expect(fn(undefined, ["--constructor=x"])).toEqual({ constructor: "x", _: [] });
+		expect(fn(undefined, ["--toString"])).toEqual({ toString: true, _: [] });
 	});
 
 	test("should handle empty long names and multiple equals signs", () => {
-		expect(a.parse(undefined, ["--=x"])).toEqual({ "=x": true, "_": [] });
-		expect(a.parse(undefined, ["--foo=bar=baz"])).toEqual({ foo: "bar=baz", _: [] });
+		expect(fn(undefined, ["--=x"])).toEqual({ "=x": true, "_": [] });
+		expect(fn(undefined, ["--foo=bar=baz"])).toEqual({ foo: "bar=baz", _: [] });
 	});
 
 	test("should treat negative-number-like tokens as flags", () => {
-		expect(a.parse(undefined, ["-5"])).toEqual({ "5": true, "_": [] });
-		expect(a.parse(undefined, ["--5"])).toEqual({ "5": true, "_": [] });
+		expect(fn(undefined, ["-5"])).toEqual({ "5": true, "_": [] });
+		expect(fn(undefined, ["--5"])).toEqual({ "5": true, "_": [] });
 	});
 
 	test("should collapse repeated cluster characters to a single true", () => {
-		expect(a.parse(undefined, ["-vvv"])).toEqual({ v: true, _: [] });
+		expect(fn(undefined, ["-vvv"])).toEqual({ v: true, _: [] });
 	});
 
 	test("should treat leading-space tokens as positional and spaces inside long names as part of the name", () => {
-		expect(a.parse(undefined, [" --foo"])).toEqual({ _: [" --foo"] });
-		expect(a.parse(undefined, ["--foo bar"])).toEqual({ "foo bar": true, "_": [] });
+		expect(fn(undefined, [" --foo"])).toEqual({ _: [" --foo"] });
+		expect(fn(undefined, ["--foo bar"])).toEqual({ "foo bar": true, "_": [] });
 	});
 
 	test("should treat triple dash alone as a flag named -", () => {
-		expect(a.parse(undefined, ["---"])).toEqual({ "-": true, "_": [] });
+		expect(fn(undefined, ["---"])).toEqual({ "-": true, "_": [] });
 	});
 
 	test("should treat the terminator as a literal attached value", () => {
-		expect(a.parse(undefined, ["--s=--"])).toEqual({ s: "--", _: [] });
+		expect(fn(undefined, ["--s=--"])).toEqual({ s: "--", _: [] });
 	});
 
 	test("should support non-ASCII long names and values", () => {
-		expect(a.parse(undefined, ["--caf\u00e9=\uD83D\uDE00"])).toEqual({
+		expect(fn(undefined, ["--caf\u00e9=\uD83D\uDE00"])).toEqual({
 			"caf\u00e9": "\uD83D\uDE00",
 			"_": [],
 		});
