@@ -5,6 +5,7 @@
 	"description": "Typescript schema-based cli parser",
 	"author": "Timur Bikmuhametov <tim.bic22@gmail.com>",
 	"license": "MIT",
+	"sideEffects": false,
 	"keywords": [
 		"argv",
 		"arguments",
