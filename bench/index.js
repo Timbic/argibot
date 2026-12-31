@@ -54,15 +54,16 @@ const bench = new Bench();
 const args = ["-b", "--bool", "--no-meep", "--multi=baz"];
 
 bench
-	.add("argi         ", () => argi.parse(argiSchema, args))
-	.add("commander    ", () => {
+	.add("argibot (parse)        ", () => argi.parse(argiSchema, args))
+	.add("argibot (browserParse) ", () => argi.browserParse(argiSchema, args))
+	.add("commander              ", () => {
 		commander.parse(args, { from: "user" });
 		return commander.opts();
 	})
-	.add("minimist     ", () => minimist(args))
-	.add("mri          ", () => mri(args))
-	.add("nopt         ", () => nopt({ bool: Boolean, meep: Boolean, multi: String }, { b: "--bool" }, args, 0))
-	.add("yargs-parser ", () => yargsParser(args));
+	.add("minimist               ", () => minimist(args))
+	.add("mri                    ", () => mri(args))
+	.add("nopt                   ", () => nopt({ bool: Boolean, meep: Boolean, multi: String }, { b: "--bool" }, args, 0))
+	.add("yargs-parser           ", () => yargsParser(args));
 
 await bench.run();
 console.table(bench.table());
