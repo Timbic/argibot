@@ -5,6 +5,7 @@ export * from "./guard.ts";
 export * from "./schema.ts";
 export * from "./pipe.ts";
 export * from "./parse.ts";
+export * from "./browser.ts";
 export * from "./infer.ts";
 export type {
 	Argv,
