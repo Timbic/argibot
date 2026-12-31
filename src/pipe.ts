@@ -1,6 +1,6 @@
 import type { BaseTypeMap, FlagSpec, FlagType, HasMultiple, StageDescriptor, ValueOfKind, WithKind } from "./types";
 import type { PipeSpec } from "./infer";
-import { obj } from "./utils";
+import { isArr, obj } from "./utils";
 
 type PipeStage = WithKind<"transformation", string, unknown> | WithKind<"action", string, unknown>;
 
@@ -43,7 +43,7 @@ type ValidStages<R extends FlagType, S extends readonly unknown[]> =
 		: never;
 
 const add = (spec: FlagSpec, key: "pre" | "post", val: FlagSpec["pre"]) => {
-	if (val) (spec[key] ??= []).push(...(Array.isArray(val) ? val : [val]));
+	if (val) (spec[key] ??= []).push(...(isArr(val) ? val : [val]));
 };
 
 /**
