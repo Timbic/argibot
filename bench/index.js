@@ -7,12 +7,12 @@ import { Bench } from "tinybench";
 // state, loader warmup from earlier imports, and package resolution.
 console.log("Cold-start load times (fresh process, median of 5):");
 const coldSpecs = {
-	"argi": "../dist/index.js",
-	"commander": "commander",
-	"minimist": "minimist",
+	"argibot": "../dist/index.js",
 	"mri": "mri",
+	"minimist": "minimist",
 	"nopt": "nopt",
 	"yargs-parser": "yargs-parser",
+	"commander": "commander",
 };
 for (const [name, spec] of Object.entries(coldSpecs)) {
 	const times = [];
@@ -32,17 +32,17 @@ for (const [name, spec] of Object.entries(coldSpecs)) {
 	console.log(`${name}: ${times[2].toFixed(2)}ms (min ${times[0].toFixed(2)}ms)`);
 }
 
-const argi = await import("../dist/index.js");
+const a = await import("../dist/index.js");
 const { Command } = await import("commander");
 const minimist = (await import("minimist")).default;
 const mri = (await import("mri")).default;
 const nopt = (await import("nopt")).default;
 const yargsParser = (await import("yargs-parser")).default;
 
-const argiSchema = argi.schema({
-	bool: argi.pipe(argi.boolean(), argi.alias("b")),
-	meep: argi.pipe(argi.boolean()),
-	multi: argi.pipe(argi.string()),
+const argibotSchema = a.schema({
+	bool: a.pipe(a.boolean(), a.alias("b")),
+	meep: a.pipe(a.boolean()),
+	multi: a.pipe(a.string()),
 });
 
 const commander = new Command();
@@ -54,14 +54,14 @@ const bench = new Bench();
 const args = ["-b", "--bool", "--no-meep", "--multi=baz"];
 
 bench
-	.add("argibot (parse)        ", () => argi.parse(argiSchema, args))
-	.add("argibot (browserParse) ", () => argi.browserParse(argiSchema, args))
+	.add("mri                    ", () => mri(args))
+	.add("argibot (browserParse) ", () => a.browserParse(argibotSchema, args))
+	.add("minimist               ", () => minimist(args))
+	.add("argibot (parse)        ", () => a.parse(argibotSchema, args))
 	.add("commander              ", () => {
 		commander.parse(args, { from: "user" });
 		return commander.opts();
 	})
-	.add("minimist               ", () => minimist(args))
-	.add("mri                    ", () => mri(args))
 	.add("nopt                   ", () => nopt({ bool: Boolean, meep: Boolean, multi: String }, { b: "--bool" }, args, 0))
 	.add("yargs-parser           ", () => yargsParser(args));
 
